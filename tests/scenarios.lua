@@ -532,6 +532,33 @@ local function craftAHScenario()
 end
 craftAHScenario()
 
+-------------------------------------------------------------- button on the auction house window
+AuctionHouseFrame = M.NewObj("Frame")
+AuctionHouseFrame.CloseButton = M.NewObj("Button")
+M.Fire("AUCTION_HOUSE_SHOW")
+local ahBtn = VendorFlipAHButton
+check(ahBtn ~= nil and ahBtn:GetText() == "XPLOIT / Vendor" and ahBtn:IsShown(), "button on the AH window", ahBtn and ahBtn:GetText())
+check(VendorFlipFrame:IsShown() and ahBtn and ahBtn._highlight == true, "panel open, button highlighted")
+local tt0 = #M.tooltipLines
+ahBtn:GetScript("OnEnter")(ahBtn)
+check(#M.tooltipLines > tt0 and M.tooltipLines[#M.tooltipLines]:find("/vf", 1, true) ~= nil, "AH button tooltip", M.tooltipLines[#M.tooltipLines])
+M.Click(VendorFlipFrame.CloseButton)
+check(not VendorFlipFrame:IsShown() and ahBtn._highlight == false, "panel closed with the cross")
+M.Fire("AUCTION_HOUSE_CLOSED")
+M.Fire("AUCTION_HOUSE_SHOW")
+M.Run(0.1)
+check(not VendorFlipFrame:IsShown(), "closed panel stays closed on the next visit")
+M.Click(ahBtn)
+check(VendorFlipFrame:IsShown() and ahBtn._highlight == true, "AH button opens the panel")
+M.Click(ahBtn)
+check(not VendorFlipFrame:IsShown(), "AH button closes the panel")
+M.Click(ahBtn)
+M.Fire("AUCTION_HOUSE_CLOSED")
+M.Fire("AUCTION_HOUSE_SHOW")
+M.Run(0.1)
+check(VendorFlipFrame:IsShown() and VF.UI.ahButton == ahBtn, "panel reopened by the button opens with the AH again, one button")
+M.Fire("AUCTION_HOUSE_CLOSED")
+
 -------------------------------------------------------------- global checks
 check(#M.violations == 0, "no API violations", M.violations[1])
 check(#M.errors == 0, "no Lua errors", M.errors[1])

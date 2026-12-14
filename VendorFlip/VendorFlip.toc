@@ -3,7 +3,7 @@
 ## Notes: Buys auction house items below vendor price and finds profitable crafts
 ## Notes-ruRU: Скупка с аукциона дешевле цены торговца и выгодный крафт
 ## Author: Ravy
-## Version: 1.3.0
+## Version: 1.4.0
 ## X-License: MIT
 ## X-Website: https://github.com/Rovniy/wow_vendor_flip
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01

@@ -107,6 +107,10 @@ function Methods:CreateFontString() return NewObj("FontString") end
 function Methods:CreateTexture() return NewObj("Texture") end
 function Methods:GetFontString() self._fs = self._fs or NewObj("FontString"); return self._fs end
 function Methods:SetAlpha(a) self._alpha = a end
+function Methods:LockHighlight() self._highlight = true end
+function Methods:UnlockHighlight() self._highlight = false end
+function Methods:GetFrameLevel() return self._level or 1 end
+function Methods:SetFrameLevel(l) self._level = l end
 function Methods:SetPoint(...) self._points = (self._points or 0) + 1 end
 function Methods:SetFocus() M.focus = self end
 function Methods:ClearFocus() if M.focus == self then M.focus = nil end end

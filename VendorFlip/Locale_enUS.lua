@@ -63,6 +63,8 @@ L.TT_PROFIT = "Profit"
 L.TT_COMMODITY = "Commodity: the cheapest lots are bought in a row"
 L.TT_ROW_HINT = "Left-click - buy next\nRight-click - skip\nShift+Right-click - blacklist"
 L.TT_BUY_HINT = "One click, one purchase. You can bind a key in Key Bindings, \"AddOns\" section."
+L.TT_AH_BUTTON = "Show or hide the XPLOIT / Vendor panel"
+L.TT_AH_BUTTON_HINT = "The /vf command does the same."
 L.TT_SELL_HINT = "Sells items bought or crafted with XPLOIT / Vendor, up to %d stacks per click. Stacks that also hold your older items are left alone."
 
 -- Chat messages

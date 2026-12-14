@@ -68,6 +68,7 @@ function UI:Create()
 		UI:SavePosition()
 	end)
 	f:SetScript("OnShow", function()
+		UI:UpdateAHButton()
 		UI:RefreshList()
 		if not UI.ticker then
 			UI.ticker = C_Timer.NewTicker(2, function()
@@ -76,6 +77,7 @@ function UI:Create()
 		end
 	end)
 	f:SetScript("OnHide", function()
+		UI:UpdateAHButton()
 		if UI.ticker then
 			UI.ticker:Cancel()
 			UI.ticker = nil
@@ -562,6 +564,51 @@ function UI:Toggle()
 	end
 end
 
+-- Кнопка в заголовке окна аукциона, слева от крестика: открывает панель, если её закрыли.
+-- Кнопка — часть окна аукциона, поэтому показывается и прячется вместе с ним.
+function UI:CreateAHButton()
+	if self.ahButton or not AuctionHouseFrame then
+		return
+	end
+	local ah = AuctionHouseFrame
+	local b = CreateButton(ah, L.TITLE, 130, 22, "VendorFlipAHButton")
+	local close = type(ah.CloseButton) == "table" and ah.CloseButton or nil
+	if close then
+		b:SetPoint("RIGHT", close, "LEFT", -2, 0)
+	else
+		b:SetPoint("TOPRIGHT", ah, "TOPRIGHT", -28, -1)
+	end
+	local level = (close or ah):GetFrameLevel()
+	if level then
+		b:SetFrameLevel(level + 1)
+	end
+	b:SetScript("OnClick", function()
+		UI:Toggle()
+	end)
+	b:SetScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_BOTTOM")
+		GameTooltip:SetText(L.TT_AH_BUTTON, 1, 1, 1, 1, true)
+		GameTooltip:AddLine(L.TT_AH_BUTTON_HINT, 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", HideTooltip)
+	self.ahButton = b
+	self:UpdateAHButton()
+end
+
+-- Пока панель открыта, кнопка подсвечена.
+function UI:UpdateAHButton()
+	local b = self.ahButton
+	if not b then
+		return
+	end
+	if self.frame and self.frame:IsShown() then
+		b:LockHighlight()
+	else
+		b:UnlockHighlight()
+	end
+end
+
 -- Blizzard_AuctionHouseUI грузится по требованию: панель создаём, когда окно аукциона уже есть.
 function UI:OnAuctionHouseShow()
 	local function ShowPanel()
@@ -569,6 +616,7 @@ function UI:OnAuctionHouseShow()
 			return
 		end
 		self:Create()
+		self:CreateAHButton()
 		self:ApplyPosition()
 		if not self.userHidden then
 			self.frame:Show()
