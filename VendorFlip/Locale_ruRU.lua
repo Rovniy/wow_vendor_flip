@@ -1,8 +1,12 @@
--- VendorFlip: все строки интерфейса (ruRU).
+-- VendorFlip: строки интерфейса на русском. Включаются, когда клиент игры русский;
+-- основной язык и запасной для недостающих строк — английский (Locale_enUS.lua).
 local _, VF = ...
 
-local L = setmetatable({}, { __index = function(_, key) return key end })
-VF.L = L
+if GetLocale() ~= "ruRU" then
+	return
+end
+
+local L = VF.L
 
 -- Меню «Назначение клавиш» → «Модификации».
 BINDING_HEADER_VENDORFLIP = "XPLOIT / Vendor"
@@ -11,6 +15,9 @@ BINDING_NAME_VENDORFLIP_BUYNEXT = "XPLOIT / Vendor: купить следующ�
 -- Только обычные символы: многоточия, «x», «·» и стрелок может не быть в кириллическом шрифте игры.
 L.TITLE = "XPLOIT / Vendor"
 L.LOADED = "загружен. /vf — панель, /vf scan — скан, /vf config — настройки."
+L.COIN_GOLD = "з"
+L.COIN_SILVER = "с"
+L.COIN_COPPER = "м"
 L.HELP = "команды: /vf — показать или скрыть панель, /vf scan — сканировать, /vf stop — остановить, /vf config — настройки, /vf craft — известные рецепты, /vf reset — сбросить статистику и позицию панели (/vf reset all — ещё и настройки)."
 
 -- Кнопки
@@ -91,7 +98,7 @@ L.MSG_RESET = "Статистика сессии и позиция панели 
 L.MSG_RESET_ALL = "Статистика, позиция панели и настройки сброшены."
 L.MSG_SETTINGS_SAVED = "Настройки сохранены."
 L.MSG_SOLD = "Продано пачек: %d, выручка около %s."
-L.MSG_SELL_NOTHING = "В сумках нет предметов, купленных через XPLOIT / Vendor."
+L.MSG_SELL_NOTHING = "В сумках нет предметов, купленных или созданных через XPLOIT / Vendor."
 L.MSG_SELL_MIXED = "Некоторые пачки смешаны с вашими старыми предметами, их нужно продать вручную."
 
 -- Ошибки аукциона по имени из Enum.AuctionHouseError

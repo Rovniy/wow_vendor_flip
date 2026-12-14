@@ -1,7 +1,10 @@
 -- Эмулятор API WoW для сценарных тестов: фреймы, таймеры с ручными часами, события,
 -- аукцион с постраничной выдачей и задержками, проверка вызовов защищённых функций.
 -- Minimal WoW API mock for VendorFlip scenario tests (runs on Lua 5.4 via wasmoon).
-M = { now = 0, timers = {}, chat = {}, errors = {}, violations = {}, calls = {}, hw = false, events = {}, shift = false }
+M = { now = 0, timers = {}, chat = {}, errors = {}, violations = {}, calls = {}, hw = false, events = {}, shift = false,
+  objects = {}, tooltipLines = {}, locale = "ruRU" }
+
+function GetLocale() return M.locale end
 
 local function count(name) M.calls[name] = (M.calls[name] or 0) + 1 end
 local function violation(msg) table.insert(M.violations, msg .. "\n" .. debug.traceback()) end
@@ -68,7 +71,9 @@ local ObjMT = { __index = function(self, k)
   return nil
 end }
 local function NewObj(kind)
-  return setmetatable({ _kind = kind, _scripts = {}, _events = {}, _shown = true, _enabled = true, _w = 100, _h = 20 }, ObjMT)
+  local o = setmetatable({ _kind = kind, _scripts = {}, _events = {}, _shown = true, _enabled = true, _w = 100, _h = 20 }, ObjMT)
+  M.objects[#M.objects + 1] = o
+  return o
 end
 M.NewObj = NewObj
 M.eventFrames = {}
@@ -84,6 +89,9 @@ function Methods:IsVisible() return self._shown end
 function Methods:SetShown(v) if v then self:Show() else self:Hide() end end
 function Methods:SetText(t) if t ~= nil and type(t) ~= "string" and type(t) ~= "number" then violation("SetText with " .. type(t)) end self._text = t end
 function Methods:GetText() return self._text end
+-- строки подсказок запоминаются, чтобы тесты могли проверить их текст
+function Methods:AddLine(t) M.tooltipLines[#M.tooltipLines + 1] = tostring(t) end
+function Methods:AddDoubleLine(a, b) M.tooltipLines[#M.tooltipLines + 1] = tostring(a) .. " | " .. tostring(b) end
 function Methods:SetEnabled(v) self._enabled = not not v end
 function Methods:Enable() self._enabled = true end
 function Methods:Disable() self._enabled = false end

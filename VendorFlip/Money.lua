@@ -3,6 +3,7 @@ local _, VF = ...
 
 local Money = {}
 VF.Money = Money
+local L = VF.L
 
 local floor = math.floor
 local GOLD, SILVER = 10000, 100
@@ -11,7 +12,7 @@ local function Split(copper)
 	return floor(copper / GOLD), floor(copper % GOLD / SILVER), copper % SILVER
 end
 
--- Текст без иконок: «1з 20с 5м».
+-- Текст без иконок: «1з 20с 5м» (на английском клиенте «1g 20s 5c»).
 function Money.FormatText(copper)
 	copper = floor(tonumber(copper) or 0)
 	local sign = ""
@@ -20,9 +21,9 @@ function Money.FormatText(copper)
 	end
 	local g, s, c = Split(copper)
 	local parts = {}
-	if g > 0 then parts[#parts + 1] = g .. "з" end
-	if s > 0 then parts[#parts + 1] = s .. "с" end
-	if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "м" end
+	if g > 0 then parts[#parts + 1] = g .. L.COIN_GOLD end
+	if s > 0 then parts[#parts + 1] = s .. L.COIN_SILVER end
+	if c > 0 or #parts == 0 then parts[#parts + 1] = c .. L.COIN_COPPER end
 	return sign .. table.concat(parts, " ")
 end
 
@@ -45,13 +46,13 @@ function Money.FormatShort(copper)
 	local g, s, c = Split(copper)
 	local out
 	if g > 0 then
-		out = Thousands(g) .. COLOR_G .. "з|r"
-		if s > 0 then out = out .. " " .. s .. COLOR_S .. "с|r" end
+		out = Thousands(g) .. COLOR_G .. L.COIN_GOLD .. "|r"
+		if s > 0 then out = out .. " " .. s .. COLOR_S .. L.COIN_SILVER .. "|r" end
 	elseif s > 0 then
-		out = s .. COLOR_S .. "с|r"
-		if c > 0 then out = out .. " " .. c .. COLOR_C .. "м|r" end
+		out = s .. COLOR_S .. L.COIN_SILVER .. "|r"
+		if c > 0 then out = out .. " " .. c .. COLOR_C .. L.COIN_COPPER .. "|r" end
 	else
-		out = c .. COLOR_C .. "м|r"
+		out = c .. COLOR_C .. L.COIN_COPPER .. "|r"
 	end
 	return sign .. out
 end

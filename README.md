@@ -6,7 +6,7 @@
 
 Сам аддон ничего не покупает. Blizzard разрешает покупку на аукционе только из клика мышью или нажатия клавиши, поэтому каждая покупка — это ваш клик. Аддон находит сделки, следит за бюджетом и ставит на кнопку следующий лот.
 
-Интерфейс только на русском.
+Интерфейс на русском и английском: язык берётся из клиента игры.
 
 ## Возможности
 
@@ -131,7 +131,7 @@ mklink /J "<папка игры>\Interface\AddOns\VendorFlip" "<папка ре�
 
 ```bash
 npm ci
-npm test          # синтаксис, глобальные переменные и сценарные тесты
+npm test          # синтаксис, глобальные переменные, переводы и сценарные тесты
 npm run package   # собрать dist/VendorFlip-vX.Y.Z.zip
 ```
 
@@ -146,7 +146,15 @@ npm run package   # собрать dist/VendorFlip-vX.Y.Z.zip
 
 `tests/scenarios.lua` запускает аддон в Lua 5.4 через [wasmoon](https://github.com/ceifa/wasmoon) с эмулятором API WoW (`tests/wow_mock.lua`). Эмулятор моделирует аукцион с постраничной выдачей, задержками сервера, ограничением частоты поиска и ошибками, а ещё следит, чтобы защищённые функции вызывались только из клика. `node tests/run.js --verbose` печатает все проверки и сообщения аддона в чат.
 
+`tests/scenarios_en.lua` проходит те же экраны на английском клиенте и падает, если где-то на экране, в подсказке или в чате осталась русская буква.
+
 Эмулятор не заменяет игру: изменения в поиске и покупке проверяйте на настоящем аукционе.
+
+### Переводы
+
+Основной язык — английский: все строки лежат в `VendorFlip/Locale_enUS.lua`, и этот файл загружается первым. Остальные языки переписывают строки, только когда клиент игры на этом языке. Если перевода какой-то строки нет, она покажется по-английски.
+
+Чтобы добавить язык, скопируйте `Locale_ruRU.lua` в `Locale_xxXX.lua` с кодом языка из `GetLocale()` (например, `deDE`), поменяйте проверку языка в начале файла, переведите строки и добавьте файл в `VendorFlip.toc` после `Locale_enUS.lua`. `npm test` проверит, что переведены все строки и что в каждой те же подстановки (`%s`, `%d`) в том же порядке, что в английской.
 
 Файлы аддона в `VendorFlip/`:
 
@@ -161,7 +169,8 @@ npm run package   # собрать dist/VendorFlip-vX.Y.Z.zip
 | `Options.lua` | окно настроек |
 | `Seller.lua` | продажа у торговца |
 | `Money.lua` | вывод сумм |
-| `Locale_ruRU.lua` | все строки интерфейса |
+| `Locale_enUS.lua` | все строки интерфейса на английском |
+| `Locale_ruRU.lua` | перевод на русский |
 
 ### Выпуск версии
 
@@ -181,4 +190,4 @@ World of Warcraft — товарный знак Blizzard Entertainment. Прое
 
 ## English
 
-XPLOIT / Vendor is a World of Warcraft addon that finds auction house listings priced below their vendor sell price and helps you buy them within a budget. Blizzard only allows auction purchases from a mouse click or key press, so every purchase is one click; the addon finds the deals, tracks the budget and puts the next lot on the buy button. A merchant button sells what you bought. The UI is Russian only. A second mode reads your professions' recipes and finds crafts whose auction house reagents cost less than the result sells for to a vendor or on the auction house, showing what to buy, how many times to craft and the profit. It targets WoW Forever (retail client, Interface 16001). Run `npm ci && npm test` for the test suite.
+XPLOIT / Vendor is a World of Warcraft addon that finds auction house listings priced below their vendor sell price and helps you buy them within a budget. Blizzard only allows auction purchases from a mouse click or key press, so every purchase is one click; the addon finds the deals, tracks the budget and puts the next lot on the buy button. A merchant button sells what you bought. The UI is in English and Russian and follows the game client language; translations to other languages are welcome (see «Переводы»: copy `Locale_ruRU.lua`, translate, and `npm test` checks that every string and format specifier matches the English one). A second mode reads your professions' recipes and finds crafts whose auction house reagents cost less than the result sells for to a vendor or on the auction house, showing what to buy, how many times to craft and the profit. It targets WoW Forever (retail client, Interface 16001). Run `npm ci && npm test` for the test suite.

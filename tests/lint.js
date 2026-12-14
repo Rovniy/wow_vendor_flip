@@ -1,4 +1,4 @@
-// Статическая проверка: файлы из .toc, синтаксис Lua 5.1 и глобальные переменные.
+// Статическая проверка: файлы из .toc, синтаксис Lua 5.1, глобальные переменные и переводы.
 // node tests/lint.js [папка аддона]
 const fs = require('fs');
 const path = require('path');
@@ -27,7 +27,7 @@ const WOW = new Set([
   'C_MerchantFrame', 'C_TradeSkillUI', 'GetMerchantItemID', 'GetMerchantItemInfo', 'GetMerchantNumItems',
   'C_Timer', 'CreateDataProvider', 'CreateFrame', 'CreateScrollBoxListLinearView', 'DEFAULT_CHAT_FRAME',
   'Enum', 'EventUtil', 'FormatLargeNumber', 'GameTooltip', 'GetItemInfo', 'GetMoney', 'GetMoneyString',
-  'GetTime', 'HandleModifiedItemClick', 'ITEM_QUALITY_COLORS', 'IsModifiedClick', 'IsShiftKeyDown',
+  'GetLocale', 'GetTime', 'HandleModifiedItemClick', 'ITEM_QUALITY_COLORS', 'IsModifiedClick', 'IsShiftKeyDown',
   'MerchantFrame', 'NUM_BAG_SLOTS', 'NUM_TOTAL_EQUIPPED_BAG_SLOTS', 'PlaySound', 'SOUNDKIT',
   'ScrollBoxConstants', 'ScrollUtil', 'SlashCmdList', 'UIParent', 'UISpecialFrames', 'wipe',
 ]);
@@ -94,6 +94,62 @@ for (const f of toc.files) {
       report(f, node.loc.start.line, `незнакомая глобальная переменная ${node.name} (если это API WoW, добавьте её в tests/lint.js)`);
     }
   });
+}
+
+// Локализация. Английский — основной язык и загружается первым. В каждом другом языке должны быть
+// те же строки с теми же подстановками (%s, %d) в том же порядке, иначе string.format упадёт в игре.
+const LOCALE_RE = /^Locale_(\w+)\.lua$/;
+const STR = '"((?:[^"\\\\]|\\\\.)*)"';
+function readLocale(file) {
+  const strings = new Map();
+  let table = null;
+  fs.readFileSync(path.join(ROOT, file), 'utf8').split(/\r?\n/).forEach((line, i) => {
+    if (table) {
+      if (/^\s*}/.test(line)) table = null;
+      const m = line.match(new RegExp('^\\s*(\\w+)\\s*=\\s*' + STR));
+      if (m) strings.set(`${table}.${m[1]}`, { value: m[2], line: i + 1 });
+      return;
+    }
+    const t = line.match(/^L\.(\w+)\s*=\s*{\s*$/);
+    if (t) {
+      table = t[1];
+      strings.set(t[1], { value: '', line: i + 1 });
+      return;
+    }
+    const m = line.match(new RegExp('^L\\.(\\w+)\\s*=\\s*' + STR + '\\s*$'));
+    if (m) strings.set(m[1], { value: m[2], line: i + 1 });
+  });
+  return strings;
+}
+const formatSpecs = (s) => (s.match(/%(?:%|[-+ #0]*\d*(?:\.\d+)?[sdifxXcq])/g) || []).join(' ');
+const locales = toc.files.filter((f) => LOCALE_RE.test(f));
+if (toc.files[0] !== 'Locale_enUS.lua') {
+  report(toc.tocFile, 0, 'первым должен загружаться Locale_enUS.lua: английский — основной язык');
+} else {
+  const base = readLocale('Locale_enUS.lua');
+  for (const f of locales.filter((f) => f !== 'Locale_enUS.lua')) {
+    const loc = readLocale(f);
+    for (const [key, en] of base) {
+      const tr = loc.get(key);
+      if (!tr) report(f, 0, `нет перевода строки ${key}`);
+      else if (formatSpecs(tr.value) !== formatSpecs(en.value)) {
+        report(f, tr.line, `в ${key} подстановки «${formatSpecs(tr.value)}», а в английской строке «${formatSpecs(en.value)}»`);
+      }
+    }
+    for (const [key, tr] of loc) {
+      if (!base.has(key)) report(f, tr.line, `строки ${key} нет в Locale_enUS.lua`);
+    }
+  }
+  // Каждая строка, которую читает код, должна быть в английском файле.
+  for (const f of toc.files.filter((f) => f.endsWith('.lua') && !LOCALE_RE.test(f))) {
+    const full = path.join(ROOT, f);
+    if (!fs.existsSync(full)) continue;
+    fs.readFileSync(full, 'utf8').split(/\r?\n/).forEach((line, i) => {
+      for (const m of line.matchAll(/\bL\.([A-Z][A-Z0-9_]*)/g)) {
+        if (!base.has(m[1])) report(f, i + 1, `строки L.${m[1]} нет в Locale_enUS.lua`);
+      }
+    });
+  }
 }
 
 if (errors.length) {
