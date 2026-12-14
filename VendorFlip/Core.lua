@@ -29,6 +29,7 @@ VF.DEFAULTS = {
 	minProfitPct = 5,
 	maxPerItem = 200,
 	maxCrafts = 20,    -- сколько раз создавать один предмет за скан
+	craftSellAH = true, -- созданное можно продавать на аукционе, если там дороже, чем у торговца
 	sortBy = "profit", -- "profit" | "percent"
 	blacklist = {},    -- [itemID] = true
 }

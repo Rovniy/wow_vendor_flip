@@ -1,15 +1,17 @@
--- Крафт на продажу торговцу: какие рецепты знает персонаж, сколько стоят ингредиенты
--- на аукционе и у торговцев, что выгодно купить, создать и продать торговцу.
+-- Крафт на продажу: какие рецепты знает персонаж, сколько стоят ингредиенты на аукционе
+-- и у торговцев, что выгодно купить, создать и продать торговцу или на аукционе.
 local _, VF = ...
 local L = VF.L
 local Money = VF.Money
 
 local Craft = {
-	market = {},     -- [itemID] = { minPrice, itemKey, keyStr, rows, stale, cand }: цены текущего скана
+	market = {},     -- [itemID] = { minPrice, itemKey, keyStr, rows, stale, cand }: цены ингредиентов этого скана
+	outputs = {},    -- [itemID] = { minPrice, quantity }: созданные предметы на аукционе в этом скане
 	plans = {},      -- выгодные рецепты, отсортированные как сделки
 	deals = {},      -- [itemID] = покупка ингредиента в формате сделки Buyer
 	skipped = {},    -- [recipeID] = true, пропущено до следующего скана
 	reagentSet = {}, -- [itemID] = true: ингредиенты известных рецептов
+	outputSet = {},  -- [itemID] = true: что создают известные рецепты
 	selected = nil,  -- recipeID строки, выбранной кликом
 	scanned = false, -- цены ингредиентов собраны
 }
@@ -19,6 +21,10 @@ local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local RECIPE_ITEM = Enum and Enum.TradeskillRecipeType and Enum.TradeskillRecipeType.Item or 1
 local REAGENT_BASIC = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 1
 local EMPTY = {}
+local AH_CUT = 0.05 -- комиссия аукциона с продажи
+-- На аукционе продаются только непривязанные предметы и привязываемые при надевании или использовании
+-- (Enum.ItemBind: None = 0, OnEquip = 2, OnUse = 3).
+local AH_BIND = { [0] = true, [2] = true, [3] = true }
 
 ---------------------------------------------------------------------------
 -- Данные о предметах
@@ -32,7 +38,7 @@ function Craft:GetItem(itemID)
 	if it then
 		return it
 	end
-	local name, link, quality, _, _, _, _, _, _, icon, sellPrice = GetItemInfo(itemID)
+	local name, link, quality, _, _, _, _, _, _, icon, sellPrice, _, _, bindType = GetItemInfo(itemID)
 	if not name then
 		if not requested[itemID] and C_Item and C_Item.RequestLoadItemDataByID then
 			requested[itemID] = true
@@ -40,7 +46,7 @@ function Craft:GetItem(itemID)
 		end
 		return nil
 	end
-	it = { itemID = itemID, name = name, link = link, quality = quality, icon = icon, sellPrice = sellPrice or 0 }
+	it = { itemID = itemID, name = name, link = link, quality = quality, icon = icon, sellPrice = sellPrice or 0, bindType = bindType }
 	items[itemID] = it
 	return it
 end
@@ -186,11 +192,13 @@ end
 -- Список ингредиентов всех рецептов; заодно просим клиент загрузить данные о предметах.
 function Craft:BuildIndex()
 	wipe(self.reagentSet)
+	wipe(self.outputSet)
 	if not VF.charDB then
 		return
 	end
 	for _, r in pairs(VF.charDB.recipes) do
 		self:GetItem(r.output)
+		self.outputSet[r.output] = true
 		for _, slot in ipairs(r.slots) do
 			for _, id in ipairs(slot.items) do
 				self.reagentSet[id] = true
@@ -273,6 +281,7 @@ end
 
 function Craft:Clear()
 	wipe(self.market)
+	wipe(self.outputs)
 	wipe(self.plans)
 	wipe(self.deals)
 	wipe(self.skipped)
@@ -287,7 +296,20 @@ end
 
 function Craft:OnBrowseResult(key, ks, r)
 	local itemID = key.itemID
-	if not self.reagentSet[itemID] or not r.minPrice or r.minPrice <= 0 then
+	if not r.minPrice or r.minPrice <= 0 then
+		return
+	end
+	-- Созданный предмет: самая низкая цена и сколько выставлено (по всем уровням предмета).
+	if self.outputSet[itemID] then
+		local o = self.outputs[itemID]
+		if not o then
+			self.outputs[itemID] = { minPrice = r.minPrice, quantity = r.totalQuantity or 0 }
+		else
+			o.minPrice = math.min(o.minPrice, r.minPrice)
+			o.quantity = o.quantity + (r.totalQuantity or 0)
+		end
+	end
+	if not self.reagentSet[itemID] then
 		return
 	end
 	local m = self.market[itemID]
@@ -296,10 +318,40 @@ function Craft:OnBrowseResult(key, ks, r)
 	end
 end
 
+-- Почём продавать созданное. vendor — цена торговца за штуку; ah — сколько останется с продажи
+-- на аукционе за штуку после комиссии (0, если аукцион не выгоднее торговца); ahCrafts — сколько
+-- крафтов продавать на аукционе: не больше, чем там уже выставлено, чтобы не завалить рынок.
+function Craft:SaleInfo(r)
+	local out = self:GetItem(r.output)
+	if not out then
+		return nil
+	end
+	local info = { vendor = out.sellPrice or 0, ah = 0, ahCrafts = 0 }
+	local o = self.outputs[r.output]
+	if o and VF:Settings().craftSellAH and AH_BIND[out.bindType or 0] then
+		local net = math.floor(o.minPrice * (1 - AH_CUT))
+		if net > info.vendor then
+			info.ah = net
+			info.listPrice = o.minPrice
+			info.supply = o.quantity
+			info.ahCrafts = math.max(1, math.ceil(o.quantity / r.outQty))
+		end
+	end
+	if info.vendor <= 0 and info.ah <= 0 then
+		return nil
+	end
+	return info
+end
+
+-- Выручка с одного крафта по лучшей цене продажи.
+local function BestRevenue(r, info)
+	return math.max(info.vendor, info.ah) * r.outQty
+end
+
 -- Прибыль с одного крафта по лучшим известным ценам. nil, если рецепт заведомо невыгоден.
 function Craft:Estimate(r)
-	local out = self:GetItem(r.output)
-	if not out or out.sellPrice <= 0 then
+	local info = self:SaleInfo(r)
+	if not info then
 		return nil
 	end
 	local cost = 0
@@ -321,7 +373,7 @@ function Craft:Estimate(r)
 		end
 		cost = cost + best * slot.qty
 	end
-	local profit = out.sellPrice * r.outQty - cost
+	local profit = BestRevenue(r, info) - cost
 	return profit >= 1 and profit or nil
 end
 
@@ -332,7 +384,7 @@ function Craft:OnBrowseDone()
 	local maxCrafts = VF:Settings().maxCrafts
 	for _, r in pairs(VF.charDB.recipes) do
 		if not VF:IsBlacklisted(r.output) and self:Estimate(r) then
-			local revenue = self:GetItem(r.output).sellPrice * r.outQty
+			local revenue = BestRevenue(r, self:SaleInfo(r))
 			for _, slot in ipairs(r.slots) do
 				for _, id in ipairs(slot.items) do
 					if self.market[id] then
@@ -506,12 +558,12 @@ end
 -- pools — источники, общие для нескольких рецептов: что взял один рецепт, другому не достанется.
 -- budget — сколько можно потратить на аукционе и у торговца.
 function Craft:PlanRecipe(recipe, pools, budget)
-	local out = self:GetItem(recipe.output)
-	if not out or out.sellPrice <= 0 then
+	local sale = self:SaleInfo(recipe)
+	if not sale then
 		return nil
 	end
+	local out = self:GetItem(recipe.output)
 	local settings = VF:Settings()
-	local revenueOne = out.sellPrice * recipe.outQty
 	local slotPools, involved, seen = {}, {}, {}
 	for i, slot in ipairs(recipe.slots) do
 		local list = {}
@@ -531,8 +583,11 @@ function Craft:PlanRecipe(recipe, pools, budget)
 	end
 
 	local start = Snapshot(involved)
-	local plan = { recipe = recipe, crafts = 0, revenue = 0, cost = 0, spend = 0, alloc = {} }
-	for _ = 1, settings.maxCrafts do
+	local plan = { recipe = recipe, sale = sale, crafts = 0, ahCrafts = 0, revenue = 0, cost = 0, spend = 0, alloc = {} }
+	for k = 1, settings.maxCrafts do
+		-- Первые крафты — на аукцион (если там дороже), остальные — торговцу.
+		local toAH = k <= sale.ahCrafts
+		local revenueOne = (toAH and sale.ah or sale.vendor) * recipe.outQty
 		local snap = Snapshot(involved)
 		local alloc, cost, spend, ok = {}, 0, 0, true
 		for i, slot in ipairs(recipe.slots) do
@@ -550,6 +605,9 @@ function Craft:PlanRecipe(recipe, pools, budget)
 			break
 		end
 		plan.crafts = plan.crafts + 1
+		if toAH then
+			plan.ahCrafts = plan.ahCrafts + 1
+		end
 		plan.revenue = plan.revenue + revenueOne
 		plan.cost = plan.cost + cost
 		plan.spend = plan.spend + spend
@@ -736,11 +794,13 @@ function Craft:OnPurchased(d, qty, purchase)
 		db.incomingBase[id] = self:BagCount(id)
 	end
 	db.incoming[id] = (db.incoming[id] or 0) + qty
-	-- Сколько штук этого предмета создаётся на продажу: столько потом попадёт в «Продать купленное».
+	-- Сколько созданного пойдёт торговцу: столько потом попадёт в «Продать купленное».
+	-- То, что выгоднее продать на аукционе, игрок выставляет сам.
 	local plan = purchase and purchase.craftPlan
-	if plan then
+	local vendorUnits = plan and (plan.crafts - plan.ahCrafts) * plan.recipe.outQty or 0
+	if vendorUnits > 0 then
 		local out = plan.recipe.output
-		db.craftTargets[out] = math.max(db.craftTargets[out] or 0, plan.crafts * plan.recipe.outQty)
+		db.craftTargets[out] = math.max(db.craftTargets[out] or 0, vendorUnits)
 	end
 	-- Купленные штуки ушли с аукциона: убираем их из начала списка до прихода свежих строк.
 	local m = self.market[id]

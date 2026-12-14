@@ -475,6 +475,63 @@ local function craftScenario()
 end
 craftScenario()
 
+-------------------------------------------------------------- craft for the auction house
+local function craftAHScenario()
+  AuctionHouseFrame = M.NewObj("Frame")
+  M.Fire("AUCTION_HOUSE_SHOW")
+  M.Click(VendorFlipFrame.tabCraft)
+  -- плащ торговец берёт за 60, а на аукционе выставлено 3 штуки по 300; меч персональный — только торговцу
+  M.ah.browse = {
+    { itemKey = key(3004), totalQuantity = 10, minPrice = 50 },
+    { itemKey = key(3005), totalQuantity = 3, minPrice = 300 },
+    { itemKey = key(3003), totalQuantity = 1, minPrice = 100000 },
+  }
+  M.ah.commodities[3004] = { { unitPrice = 50, quantity = 10 } }
+  M.Click(VendorFlipFrame.scanBtn)
+  M.Run(30)
+  local function find(id)
+    for _, p in ipairs(VF.Craft.plans) do if p.recipe.id == id then return p end end
+  end
+  local cloak, sword = find(9002), find(9001)
+  check(cloak and cloak.crafts == 3 and cloak.ahCrafts == 3, "cloak: 3 crafts for the AH, as many as listed",
+    cloak and (cloak.crafts .. "/" .. cloak.ahCrafts))
+  check(cloak and cloak.revenue == 855 and cloak.cost == 300 and cloak.profit == 555, "cloak money: 3 x 285 after the 5% cut",
+    cloak and (cloak.revenue .. "/" .. cloak.cost .. "/" .. cloak.profit))
+  check(cloak and cloak.alloc[3004].ah == 6 and cloak.alloc[3004].ahCost == 300, "cloth bought on the AH")
+  check(sword and sword.ahCrafts == 0 and sword.revenue == sword.crafts * 200, "soulbound sword goes to the vendor only",
+    sword and sword.ahCrafts)
+  check(VendorFlipFrame.headers.vendor:GetText() == "Выручка", "revenue column title", VendorFlipFrame.headers.vendor:GetText())
+  local errs = #M.errors
+  for _, row in ipairs(VendorFlipFrame.list._rows or {}) do VF.UI:ShowRowTooltip(row) end
+  check(#M.errors == errs, "AH craft tooltip without errors", M.errors[#M.errors])
+
+  -- меч из сумок покупать не нужно, поэтому кнопка сразу предлагает ткань для плаща
+  local buy = VendorFlipBuyButton
+  check(tostring(buy:GetText()):find("Ткань x6", 1, true) ~= nil and tostring(buy:GetText()):find("Плащ", 1, true) ~= nil,
+    "buy button offers cloth for the cloak", buy:GetText())
+  M.Click(buy)
+  M.Run(0.5)
+  M.Click(buy)
+  M.Run(0.5)
+  check(VendorFlipCharDB.incoming[3004] == 6, "cloth bought", VendorFlipCharDB.incoming[3004])
+  check(VendorFlipCharDB.craftTargets[3005] == nil, "cloaks for the AH are not put on the vendor sell list")
+
+  -- в настройках можно продавать созданное только торговцу
+  if not (VendorFlipOptionsFrame and VendorFlipOptionsFrame:IsShown()) then VF.Options:Toggle() end
+  VF.Options:Load()
+  local sell = VF.Options.sellButton
+  check(sell and sell:GetText() == "аукцион и торговец", "sell option shown", sell and sell:GetText())
+  M.Click(sell)
+  check(sell:GetText() == "только торговцу", "sell option toggled", sell:GetText())
+  check(VF.Options:Save() == true, "options saved")
+  VendorFlipOptionsFrame:Hide()
+  check(VF.db.settings.craftSellAH == false and find(9002) == nil, "vendor-only setting drops the cloak")
+  VF.db.settings.craftSellAH = true
+  M.Click(VendorFlipFrame.tabVendor)
+  M.Fire("AUCTION_HOUSE_CLOSED")
+end
+craftAHScenario()
+
 -------------------------------------------------------------- global checks
 check(#M.violations == 0, "no API violations", M.violations[1])
 check(#M.errors == 0, "no Lua errors", M.errors[1])

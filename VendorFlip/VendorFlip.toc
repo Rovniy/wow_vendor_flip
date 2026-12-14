@@ -2,7 +2,7 @@
 ## Title: XPLOIT / Vendor
 ## Notes: Скупка с аукциона дешевле цены торговца
 ## Author: Ravy
-## Version: 1.1.0
+## Version: 1.2.0
 ## X-License: MIT
 ## X-Website: https://github.com/Rovniy/wow_vendor_flip
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01

@@ -67,7 +67,7 @@ function Options:Create()
 	end
 	local f = CreateFrame("Frame", "VendorFlipOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
 	self.frame = f
-	f:SetSize(440, 452)
+	f:SetSize(440, 492)
 	f:SetPoint("CENTER")
 	f:SetFrameStrata("DIALOG")
 	f:SetToplevel(true)
@@ -166,6 +166,15 @@ function Options:Create()
 	end)
 	y = y - 40
 
+	NewLabel(L.OPT_CRAFT_SELL, y)
+	self.sellButton = CreateButton(f, L.OPT_CRAFT_SELL_AH, 156)
+	self.sellButton:SetPoint("TOPRIGHT", -20, y)
+	self.sellButton:SetScript("OnClick", function()
+		Options.craftSellAH = not Options.craftSellAH
+		Options:UpdateSortButton()
+	end)
+	y = y - 40
+
 	NewLabel(L.OPT_BLACKLIST, y + 3)
 	y = y - 20
 	self.blacklistBox = NewBox(10, false)
@@ -217,6 +226,9 @@ function Options:UpdateSortButton()
 	if self.sortButton then
 		self.sortButton:SetText(self.sortBy == "percent" and L.OPT_SORT_PERCENT or L.OPT_SORT_PROFIT)
 	end
+	if self.sellButton then
+		self.sellButton:SetText(self.craftSellAH and L.OPT_CRAFT_SELL_AH or L.OPT_CRAFT_SELL_VENDOR)
+	end
 end
 
 -- Заполнить поля из настроек (или из переданной таблицы, например значений по умолчанию).
@@ -236,6 +248,7 @@ function Options:Load(source)
 		end
 	end
 	self.sortBy = s.sortBy
+	self.craftSellAH = s.craftSellAH ~= false
 	self:UpdateSortButton()
 	self.blacklistBox:SetText(FormatBlacklist(s.blacklist or {}))
 	self.frame.error:SetText("")
@@ -277,6 +290,7 @@ function Options:Save()
 		s[k] = v
 	end
 	s.sortBy = self.sortBy == "percent" and "percent" or "profit"
+	s.craftSellAH = self.craftSellAH and true or false
 	s.blacklist = blacklist
 	VF:Print(L.MSG_SETTINGS_SAVED)
 	VF:OnSettingsChanged()

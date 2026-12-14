@@ -16,7 +16,7 @@ local COLUMNS = {
 	{ key = "name",   title = L.COL_ITEM,   craftTitle = L.COL_ITEM,       x = 24,  w = 160, justify = "LEFT" },
 	{ key = "qty",    title = L.COL_QTY,    craftTitle = L.COL_CRAFTS,     x = 186, w = 38,  justify = "RIGHT" },
 	{ key = "cost",   title = L.COL_COST,   craftTitle = L.COL_CRAFT_COST, x = 228, w = 64,  justify = "RIGHT" },
-	{ key = "vendor", title = L.COL_VENDOR, craftTitle = L.COL_VENDOR,     x = 296, w = 64,  justify = "RIGHT" },
+	{ key = "vendor", title = L.COL_VENDOR, craftTitle = L.COL_REVENUE,    x = 296, w = 64,  justify = "RIGHT" },
 	{ key = "profit", title = L.COL_PROFIT, craftTitle = L.COL_PROFIT,     x = 364, w = 62,  justify = "RIGHT" },
 }
 
@@ -341,12 +341,24 @@ function UI:ShowCraftTooltip(row)
 		GameTooltip:AddDoubleLine(L.TT_SPEND_VENDOR, Money.Format(math.ceil(plan.vendorSpend)), 1, 0.82, 0, 1, 1, 1)
 	end
 	GameTooltip:AddDoubleLine(L.TT_CRAFT_COST, Money.Format(math.ceil(plan.cost)), 1, 0.82, 0, 1, 1, 1)
-	GameTooltip:AddDoubleLine(L.TT_VENDOR, Money.Format(plan.revenue), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L.TT_REVENUE, Money.Format(plan.revenue), 1, 0.82, 0, 1, 1, 1)
+	local sale = plan.sale
+	if plan.ahCrafts > 0 then
+		local units = plan.ahCrafts * r.outQty
+		GameTooltip:AddLine(L.TT_SELL_AH:format(units, Money.Format(sale.listPrice), Money.Format(units * sale.ah)), 1, 1, 1, true)
+	end
+	if plan.crafts > plan.ahCrafts then
+		local units = (plan.crafts - plan.ahCrafts) * r.outQty
+		GameTooltip:AddLine(L.TT_SELL_VENDOR:format(units, Money.Format(units * sale.vendor)), 1, 1, 1, true)
+	end
 	local pct = plan.cost > 0 and math.floor(plan.profit * 100 / plan.cost) or 0
 	GameTooltip:AddDoubleLine(L.TT_PROFIT, ("%s (%d%%)"):format(Money.Format(math.floor(plan.profit)), pct),
 		1, 0.82, 0, 0.3, 1, 0.3)
 	if plan.ownedUsed > 0 then
 		GameTooltip:AddLine(L.TT_CRAFT_COST_HINT, 0.6, 0.6, 0.6, true)
+	end
+	if plan.ahCrafts > 0 then
+		GameTooltip:AddLine(L.TT_AH_SUPPLY:format(sale.supply, Money.Format(sale.listPrice)), 0.6, 0.6, 0.6, true)
 	end
 	GameTooltip:AddLine(L.TT_CRAFTABLE_NOW:format(plan.craftableNow), 1, 1, 1)
 	GameTooltip:AddLine(" ")
