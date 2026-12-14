@@ -19,6 +19,11 @@ local RESULT_TIMEOUT = 8  -- с
 local MAX_EXTRA_PAGES = 5 -- сколько раз дозагружать результаты по одному предмету
 local MAX_RETRIES = 1
 
+-- Один и тот же предмет может быть и сделкой на перепродажу, и ингредиентом крафта.
+local function SameRequest(a, b)
+	return a.keyStr == b.keyStr and not a.reagent == not b.reagent
+end
+
 -- Те же сортировки, что использует стандартный интерфейс для поиска по предмету.
 local function SearchSorts()
 	local order = Enum.AuctionHouseSortOrder
@@ -44,7 +49,7 @@ end
 -- Внеочередной (urgent) или фоновый поиск по одному предмету. onDone(ok) вызывается после ответа.
 function Refiner:Enqueue(cand, urgent, onDone)
 	local cur = self.current
-	if cur and cur.cand.keyStr == cand.keyStr then
+	if cur and SameRequest(cur.cand, cand) then
 		if onDone then
 			cur.callbacks = cur.callbacks or {}
 			table.insert(cur.callbacks, onDone)
@@ -52,7 +57,7 @@ function Refiner:Enqueue(cand, urgent, onDone)
 		return
 	end
 	for i, req in ipairs(self.queue) do
-		if req.cand.keyStr == cand.keyStr then
+		if SameRequest(req.cand, cand) then
 			if onDone then
 				req.callbacks = req.callbacks or {}
 				table.insert(req.callbacks, onDone)
@@ -202,6 +207,9 @@ end
 -- Обычные предметы: каждая строка с выкупом и без своих лотов = отдельная сделка.
 function Refiner:ProcessItem(req)
 	local cand = req.cand
+	if cand.reagent then
+		return true, nil -- ингредиент не «товар»: такие аддон не покупает
+	end
 	local key = cand.itemKey
 	local settings = VF:Settings()
 	local n = C_AuctionHouse.GetNumItemSearchResults(key) or 0
@@ -252,6 +260,9 @@ end
 -- Товары: идём по строкам по возрастанию цены, пока цена за штуку даёт нужный процент прибыли.
 function Refiner:ProcessCommodity(req)
 	local cand = req.cand
+	if cand.reagent then
+		return self:ProcessReagent(req)
+	end
 	local itemID = cand.itemID
 	local settings = VF:Settings()
 	local sell = cand.sellPrice
@@ -298,6 +309,38 @@ function Refiner:ProcessCommodity(req)
 	}
 end
 
+-- Ингредиент крафта: строки по возрастанию цены, пока цена ещё может окупиться
+-- и пока не набрали столько, сколько могут съесть все рецепты.
+function Refiner:ProcessReagent(req)
+	local cand = req.cand
+	local itemID = cand.itemID
+	local n = C_AuctionHouse.GetNumCommoditySearchResults(itemID) or 0
+	local rows, qty = {}, 0
+	local wantMore = n > 0
+	for i = 1, n do
+		local r = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, i)
+		if r then
+			if r.unitPrice > cand.maxUnit then
+				wantMore = false
+				break
+			end
+			local available = (r.quantity or 0) - (r.numOwnerItems or 0)
+			if available > 0 then
+				rows[#rows + 1] = { unitPrice = r.unitPrice, quantity = available }
+				qty = qty + available
+			end
+			if qty >= cand.maxQty then
+				wantMore = false
+				break
+			end
+		end
+	end
+	if wantMore and req.pages < MAX_EXTRA_PAGES and not C_AuctionHouse.HasFullCommoditySearchResults(itemID) then
+		return false
+	end
+	return true, rows
+end
+
 function Refiner:Complete(req, ok, deals)
 	if self.current == req then
 		self.current = nil
@@ -308,7 +351,13 @@ function Refiner:Complete(req, ok, deals)
 	end
 	if ok then
 		self.lastResultKey = req.cand.keyStr
-		VF.Buyer:SetDealsForKey(req.cand, deals or {})
+		if req.cand.reagent then
+			VF.Craft:SetRows(req.cand, deals)
+		else
+			VF.Buyer:SetDealsForKey(req.cand, deals or {})
+		end
+	elseif req.cand.reagent then
+		VF.Craft:SetRows(req.cand, nil)
 	end
 	if req.counted then
 		self.done = self.done + 1

@@ -314,6 +314,167 @@ check(M.calls.SendSearchQuery == searches, "no searches after stop (auto-verify 
 M.ah.delay = 0.25
 M.Fire("AUCTION_HOUSE_CLOSED")
 
+-------------------------------------------------------------- craft: recipes, reagent prices, purchase
+local function craftScenario()
+  M.Fire("MERCHANT_CLOSED")
+  VF.db.settings.minProfit = 100
+  VF.db.settings.minProfitPct = 5
+  VF.db.settings.maxCrafts = 20
+  VF.db.settings.budget = 10000000
+  M.items[3001] = { name = "Железная руда", sellPrice = 5, cached = true, quality = 1 }
+  M.items[3002] = { name = "Уголь", sellPrice = 5, cached = true, quality = 1 }
+  M.items[3003] = { name = "Железный меч", sellPrice = 200, cached = true, quality = 2, bindType = 1 }
+  M.items[3004] = { name = "Ткань", sellPrice = 10, cached = true, quality = 1 }
+  M.items[3005] = { name = "Плащ", sellPrice = 60, cached = true, quality = 2 }
+  M.items[3006] = { name = "Свиток чар", sellPrice = 0, cached = true }
+  local function recipe(id, name, out, slots, extra)
+    local sch = { recipeID = id, name = name, recipeType = 1, outputItemID = out, quantityMin = 1, quantityMax = 1, reagentSlotSchematics = {} }
+    for i, s in ipairs(slots) do
+      local reagents = {}
+      for _, itemID in ipairs(s.items) do reagents[#reagents + 1] = { itemID = itemID } end
+      sch.reagentSlotSchematics[i] = { reagents = reagents, reagentType = s.type or 1, quantityRequired = s.qty, required = s.required ~= false }
+    end
+    local info = { recipeID = id, name = name, learned = true }
+    for k, v in pairs(extra or {}) do info[k] = v end
+    return { info = info, schematic = sch }
+  end
+  M.prof.recipes = {
+    [9001] = recipe(9001, "Железный меч", 3003, { { items = { 3001 }, qty = 5 }, { items = { 3002 }, qty = 1 },
+      { items = { 3004 }, qty = 1, type = 0, required = false } }),
+    [9002] = recipe(9002, "Плащ", 3005, { { items = { 3004 }, qty = 2 } }),
+    [9003] = recipe(9003, "Неизученный", 3003, { { items = { 3001 }, qty = 1 } }, { learned = false }),
+    [9004] = recipe(9004, "Чары", 3006, { { items = { 3001 }, qty = 1 } }, { isEnchantingRecipe = true }),
+  }
+
+  -- до открытия профессий вкладка подсказывает, что делать
+  AuctionHouseFrame = M.NewObj("Frame")
+  M.Fire("AUCTION_HOUSE_SHOW")
+  M.Click(VendorFlipFrame.tabCraft)
+  check(VF.Buyer.mode == "craft" and VF.db.mode == "craft", "craft tab selected")
+  check(VendorFlipFrame.empty:IsShown() and tostring(VendorFlipFrame.empty:GetText()):find("профессии", 1, true) ~= nil,
+    "craft tab asks to open professions", VendorFlipFrame.empty:GetText())
+  check(VendorFlipFrame.headers.qty:GetText() == "Раз", "craft column titles", VendorFlipFrame.headers.qty:GetText())
+
+  -- окно профессии: рецепты запоминаются
+  M.prof.open = true
+  M.Fire("TRADE_SKILL_SHOW")
+  M.Fire("TRADE_SKILL_LIST_UPDATE")
+  M.Run(2)
+  local n = 0
+  for _ in pairs(VendorFlipCharDB.recipes) do n = n + 1 end
+  check(n == 2 and VendorFlipCharDB.recipes[9001] ~= nil and VendorFlipCharDB.recipes[9002] ~= nil, "two learned item recipes saved", n)
+  check(VendorFlipCharDB.recipes[9001] and #VendorFlipCharDB.recipes[9001].slots == 2, "optional slot ignored")
+  check(chatHas("Кузнечное дело"), "recipes reported in chat")
+  M.prof.open = false
+  M.Fire("TRADE_SKILL_CLOSE")
+
+  -- торговец: запоминаем цену угля (без ограничения количества), ограниченный товар — нет
+  M.merchant = { { itemID = 3002, price = 100, stack = 5 }, { itemID = 3004, price = 100, available = 3 } }
+  M.Fire("MERCHANT_SHOW")
+  M.Run(1)
+  check(VF.db.vendorPrices[3002] == 20 and VF.db.vendorPrices[3004] == nil, "vendor prices cached", tostring(VF.db.vendorPrices[3002]))
+  M.Fire("MERCHANT_CLOSED")
+  M.merchant = {}
+
+  -- в сумках 7 руды и 2 угля; на аукционе руда и ткань
+  M.bags = { [0] = { [1] = { itemID = 3001, count = 7 }, [2] = { itemID = 3002, count = 2 } } }
+  M.ah.browse = { { itemKey = key(3001), totalQuantity = 130, minPrice = 10 }, { itemKey = key(3004), totalQuantity = 10, minPrice = 50 } }
+  M.ah.commodities[3001] = { { unitPrice = 10, quantity = 30 }, { unitPrice = 40, quantity = 100 } }
+  M.ah.commodities[3004] = { { unitPrice = 50, quantity = 10 } }
+  local searches0 = M.calls.SendSearchQuery
+  M.Click(VendorFlipFrame.scanBtn)
+  M.Run(30)
+  check(VF.state == "READY", "craft scan finished", VF.state)
+  check(M.calls.SendSearchQuery - searches0 == 1, "only the useful reagent searched", M.calls.SendSearchQuery - searches0)
+  local plans = VF.Craft.plans
+  check(#plans == 1 and plans[1].recipe.id == 9001, "one profitable recipe", #plans)
+  local p1 = plans[1]
+  check(p1 and p1.crafts == 8, "8 crafts planned", p1 and p1.crafts)
+  local ore = p1 and p1.alloc[3001]
+  check(ore and ore.owned == 7 and ore.ah == 33 and ore.ahCost == 420, "ore: 7 from bags, 33 from AH for 420",
+    ore and (ore.owned .. "/" .. ore.ah .. "/" .. ore.ahCost))
+  local coal = p1 and p1.alloc[3002]
+  check(coal and coal.owned == 2 and coal.vendor == 6 and coal.vendorCost == 120, "coal: 2 from bags, 6 from vendor",
+    coal and (coal.owned .. "/" .. coal.vendor .. "/" .. coal.vendorCost))
+  check(p1 and p1.revenue == 1600 and p1.cost == 620 and p1.profit == 980, "plan money",
+    p1 and (p1.revenue .. "/" .. p1.cost .. "/" .. p1.profit))
+  check(p1 and p1.craftableNow == 1, "craftable right now from bags", p1 and p1.craftableNow)
+  check(chatHas("выгодных рецептов 1"), "craft result reported")
+  check(VendorFlipFrame.tabCraft:GetText() == "Крафт (1)", "tab shows plan count", VendorFlipFrame.tabCraft:GetText())
+  local row = VendorFlipFrame.list._rows and VendorFlipFrame.list._rows[1]
+  check(row and row.plan == p1, "craft row rendered")
+  local errs = #M.errors
+  if row then VF.UI:ShowRowTooltip(row) end
+  check(#M.errors == errs, "craft tooltip without errors", M.errors[#M.errors])
+
+  -- цена выросла между поиском и покупкой: отмена, свежий поиск, новое предложение
+  local buy = VendorFlipBuyButton
+  check(tostring(buy:GetText()):find("Железная руда x33", 1, true) ~= nil, "buy button offers ore", buy:GetText())
+  M.ah.commodities[3001][1].unitPrice = 12
+  local cancels = M.calls.CancelCommoditiesPurchase or 0
+  M.Click(buy)
+  M.Run(0.3)
+  check((M.calls.CancelCommoditiesPurchase or 0) == cancels + 1, "higher price cancelled")
+  check(tostring(buy:GetText()):find("Обновляю", 1, true) ~= nil and not buy:IsEnabled(), "waiting for fresh prices", buy:GetText())
+  M.Run(4)
+  local again = VF.Buyer:GetNext()
+  check(VF.state == "READY" and again and again.quantity == 33 and again.cost == 480, "ore offered again at new price",
+    again and (again.quantity .. "/" .. again.cost))
+
+  -- покупка руды в два клика
+  M.Click(buy)
+  M.Run(0.5)
+  check(VF.state == "COMMODITY_CONFIRM", "reagent quote accepted", VF.state)
+  M.Click(buy)
+  M.Run(0.5)
+  check(VendorFlipCharDB.incoming[3001] == 33, "bought ore waits in the mail", VendorFlipCharDB.incoming[3001])
+  check(chatHas("Куплено для «Железный меч»") and chatHas("Железная руда]|h|r x33"), "purchase reported with recipe", lastChat(4))
+  check(VendorFlipCharDB.craftTargets[3003] == 8, "8 swords planned for selling", VendorFlipCharDB.craftTargets[3003])
+  M.Run(3)
+  check(VF.state == "DONE" and chatHas("всё нужное с аукциона куплено"), "all AH reagents bought", VF.state)
+  check(tostring(buy:GetText()):find("Ингредиенты куплены", 1, true) ~= nil, "button says reagents bought", buy:GetText())
+  check(#VF.Craft.plans == 1 and VF.Craft.plans[1].crafts == 8 and VF.Craft.plans[1].alloc[3001].ah == 0,
+    "plan now uses bought ore", VF.Craft.plans[1] and VF.Craft.plans[1].alloc[3001].ah)
+  check(#M.violations == 0, "reagent purchase only from clicks", M.violations[1])
+
+  -- почта забрана, предмет создан
+  M.bags[0][1].count = 40
+  M.Fire("BAG_UPDATE_DELAYED")
+  check(VendorFlipCharDB.incoming[3001] == nil, "incoming cleared when ore arrives", VendorFlipCharDB.incoming[3001])
+  M.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 3003, quantity = 1 })
+  check(VF.db.stats.toSell[3003] == 1 and VendorFlipCharDB.craftTargets[3003] == 7, "crafted sword goes to the sell list")
+  M.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 3003, quantity = 10 })
+  check(VF.db.stats.toSell[3003] == 8 and VendorFlipCharDB.craftTargets[3003] == nil, "only planned swords are sold",
+    tostring(VF.db.stats.toSell[3003]))
+  M.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 3003, quantity = 1 })
+  check(VF.db.stats.toSell[3003] == 8, "sword crafted for yourself is not sold")
+
+  -- без GetAllRecipeIDs отфильтрованный список только дополняет рецепты
+  local getAll = C_TradeSkillUI.GetAllRecipeIDs
+  C_TradeSkillUI.GetAllRecipeIDs = nil
+  C_TradeSkillUI.GetFilteredRecipeIDs = function() return { 9002 } end
+  M.prof.open = true
+  M.Fire("TRADE_SKILL_LIST_UPDATE")
+  M.Run(1)
+  M.prof.open = false
+  check(VendorFlipCharDB.recipes[9001] ~= nil and VendorFlipCharDB.recipes[9002] ~= nil, "filtered list does not drop recipes")
+  C_TradeSkillUI.GetAllRecipeIDs = getAll
+
+  SlashCmdList.VENDORFLIP("craft")
+  check(chatHas("Кузнечное дело: рецептов 2"), "craft command lists recipes", lastChat(1))
+
+  -- ПКМ по строке — пропустить рецепт
+  M.Run(1)
+  row = VendorFlipFrame.list._rows and VendorFlipFrame.list._rows[1]
+  if row then M.Click(row, "RightButton") end
+  check(#VF.Craft.plans == 0 and VendorFlipFrame.empty:IsShown(), "recipe skipped")
+
+  M.Click(VendorFlipFrame.tabVendor)
+  check(VF.Buyer.mode == "vendor" and VendorFlipFrame.headers.qty:GetText() == "Кол-во", "back to vendor tab")
+  M.Fire("AUCTION_HOUSE_CLOSED")
+end
+craftScenario()
+
 -------------------------------------------------------------- global checks
 check(#M.violations == 0, "no API violations", M.violations[1])
 check(#M.errors == 0, "no Lua errors", M.errors[1])

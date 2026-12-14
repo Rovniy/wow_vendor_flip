@@ -13,7 +13,8 @@ local Buyer = {
 	selectedKey = nil,   -- сделка, выбранная кликом по строке
 	pending = nil,       -- текущая покупка
 	autoVerify = false,  -- перепроверять следующий лот заранее, без клика
-	doneAnnounced = false,
+	doneAnnounced = {},  -- [mode] = true: уже сообщили, что покупать нечего
+	mode = "vendor",     -- "vendor" — перепродажа, "craft" — ингредиенты для крафта
 	bagWarned = false,
 }
 VF.Buyer = Buyer
@@ -122,9 +123,23 @@ function Buyer:ClearDeals()
 	wipe(self.deals)
 	wipe(self.skipped)
 	self.selectedKey = nil
-	self.doneAnnounced = false
+	wipe(self.doneAnnounced)
 	self.bagWarned = false
 	VF:RefreshList()
+end
+
+function Buyer:SetMode(mode)
+	mode = mode == "craft" and "craft" or "vendor"
+	if VF.db then
+		VF.db.mode = mode
+	end
+	if self.mode == mode then
+		return
+	end
+	self.mode = mode
+	self:Touch()
+	VF:RefreshList()
+	self:UpdateReadyState()
 end
 
 function Buyer:OnDealsChanged()
@@ -138,6 +153,7 @@ function Buyer:Revalidate()
 		return VF:IsBlacklisted(d.itemID) or not VF:IsProfitable(d.profit, d.cost)
 	end, true)
 	self:SortDeals()
+	VF.Craft:Rebuild()
 	VF:RefreshList()
 	self:UpdateReadyState()
 end
@@ -241,6 +257,9 @@ end
 
 -- Следующая покупка: выбранная строка, если она по карману, иначе первая подходящая по сортировке.
 function Buyer:GetNext()
+	if self.mode == "craft" then
+		return VF.Craft:GetNextPurchase()
+	end
 	local budgetLeft = VF:GetBudgetLeft()
 	local selected = self:GetSelected()
 	if selected then
@@ -284,14 +303,14 @@ function Buyer:UpdateReadyState()
 	local plan, reason = self:GetNext()
 	if not plan then
 		VF.state = S.DONE
-		if not self.doneAnnounced then
-			self.doneAnnounced = true
+		if reason ~= "wait" and not self.doneAnnounced[self.mode] then
+			self.doneAnnounced[self.mode] = true
 			self:AnnounceDone(reason)
 		end
 		VF:Refresh()
 		return
 	end
-	self.doneAnnounced = false
+	self.doneAnnounced[self.mode] = nil
 	VF.state = S.READY
 	if self.autoVerify and VF.ahOpen and not self:IsFresh(plan.deal) then
 		self:Verify(plan.deal)
@@ -337,9 +356,10 @@ function Buyer:OnRefineComplete()
 	if #self.deals > 0 then
 		VF:Print(L.MSG_REFINE_DONE, #self.deals)
 	end
+	VF.Craft:OnRefineComplete()
 	self:Touch()
 	self.autoVerify = true
-	self.doneAnnounced = false
+	wipe(self.doneAnnounced)
 	VF.state = S.READY
 	self:UpdateReadyState()
 end
@@ -348,6 +368,11 @@ function Buyer:AnnounceDone(reason)
 	local s = VF.session
 	if reason == "budget" then
 		VF:Print(L.MSG_BUDGET_DONE)
+	elseif self.mode == "craft" then
+		if reason ~= "craft_done" then
+			return -- о том, что выгодного крафта нет, уже сказал Craft:OnRefineComplete
+		end
+		VF:Print(L.MSG_CRAFT_ALL_BOUGHT)
 	elseif #self.deals == 0 and s.count == 0 then
 		VF:Print(L.MSG_NO_DEALS)
 	else
@@ -418,6 +443,7 @@ function Buyer:BuyItem(plan)
 		quantity = plan.quantity,
 		cost = plan.cost,
 		auctionID = d.auctionID,
+		purchase = plan,
 		moneyBefore = GetMoney(),
 	}
 	self.pending = p
@@ -437,6 +463,7 @@ function Buyer:StartCommodity(plan)
 		itemID = d.itemID,
 		quantity = plan.quantity,
 		expectedTotal = plan.cost,
+		purchase = plan,
 		moneyBefore = GetMoney(),
 	}
 	self.pending = p
@@ -473,8 +500,16 @@ function Buyer:OnCommodityPrice(unitPrice, totalPrice)
 		return
 	end
 	local d = p.deal
-	local profit = d.sellPrice * p.quantity - totalPrice
-	if totalPrice > p.expectedTotal or not VF:IsProfitable(profit, totalPrice) then
+	local profit, ok
+	if d.reagent then
+		-- Ингредиент: выгодность считается для всего рецепта, здесь достаточно, что цена не выросла.
+		profit = p.purchase.profit + p.expectedTotal - totalPrice
+		ok = totalPrice <= p.expectedTotal
+	else
+		profit = d.sellPrice * p.quantity - totalPrice
+		ok = totalPrice <= p.expectedTotal and VF:IsProfitable(profit, totalPrice)
+	end
+	if not ok then
 		C_AuctionHouse.CancelCommoditiesPurchase()
 		self:Fail(true, L.MSG_PRICE_CHANGED, DealName(d), Money.Format(p.expectedTotal), Money.Format(totalPrice))
 		return
@@ -493,7 +528,7 @@ function Buyer:OnCommodityUnavailable(selfFound)
 		return
 	end
 	C_AuctionHouse.CancelCommoditiesPurchase()
-	if selfFound then
+	if selfFound and not p.deal.reagent then
 		self.skipped[DealKey(p.deal)] = true
 		self:Fail(false, L.MSG_SELF_FOUND, DealName(p.deal))
 	else
@@ -561,8 +596,12 @@ function Buyer:Success(cost)
 	self:Finish()
 	local d = p.deal
 	local qty = p.quantity
-	local vendor = d.sellPrice * qty
 	local s = VF.session
+	if d.reagent then
+		self:ReagentBought(p, cost)
+		return
+	end
+	local vendor = d.sellPrice * qty
 	s.spent = s.spent + cost
 	s.expectedVendor = s.expectedVendor + vendor
 	s.count = s.count + 1
@@ -582,6 +621,36 @@ function Buyer:Success(cost)
 	self:UpdateReadyState()
 end
 
+-- Ингредиент для крафта куплен. Выручку у торговца засчитываем долей от плана рецепта.
+function Buyer:ReagentBought(p, cost)
+	local d, s = p.deal, VF.session
+	local plan = p.purchase and p.purchase.craftPlan
+	local value = cost
+	if plan and plan.cost > 0 then
+		value = math.floor(cost * plan.revenue / plan.cost)
+	end
+	s.spent = s.spent + cost
+	s.expectedVendor = s.expectedVendor + value
+	s.count = s.count + 1
+	VF:Print(L.MSG_BOUGHT_REAGENT, p.purchase and p.purchase.recipeName or "?", DealName(d), p.quantity, Money.Format(cost))
+	if PlaySound and SOUNDKIT and SOUNDKIT.LOOT_WINDOW_COIN_SOUND then
+		PlaySound(SOUNDKIT.LOOT_WINDOW_COIN_SOUND)
+	end
+	VF.state = S.READY
+	VF.Craft:OnPurchased(d, p.quantity, p.purchase)
+	VF:RefreshList()
+	self:UpdateReadyState()
+end
+
+-- Пересчитать сделку после неудачной покупки: новый поиск по предмету.
+function Buyer:Rerefine(d)
+	if d.reagent then
+		VF.Craft:MarkStale(d.itemID)
+	else
+		VF.Refiner:Enqueue(d.cand, false)
+	end
+end
+
 function Buyer:Fail(rerefine, msg, ...)
 	local p = self.pending
 	self:Finish()
@@ -592,7 +661,7 @@ function Buyer:Fail(rerefine, msg, ...)
 	if p then
 		self:RemoveDeal(p.deal, true)
 		if rerefine then
-			VF.Refiner:Enqueue(p.deal.cand, false)
+			self:Rerefine(p.deal)
 		end
 	end
 	VF:RefreshList()
@@ -614,7 +683,7 @@ function Buyer:ArmTimeout(p)
 		VF:Print(L.MSG_TIMEOUT, SERVER_TIMEOUT)
 		if p.kind == "commodity" then
 			self:RemoveDeal(p.deal, true)
-			VF.Refiner:Enqueue(p.deal.cand, false)
+			self:Rerefine(p.deal)
 		else
 			p.deal.verifiedAt = nil -- перед повторной попыткой лот перепроверим
 		end
@@ -682,23 +751,25 @@ function Buyer:Abort()
 end
 
 -- Кнопка «Пропустить»: убрать следующую сделку (или отменить подтверждение товара).
+-- В режиме крафта пропускается весь рецепт.
 function Buyer:Skip()
 	self:Touch()
 	local st = VF.state
-	local d
+	local target
 	if (st == S.COMMODITY_QUOTE or st == S.COMMODITY_CONFIRM) and self.pending then
-		d = self.pending.deal
+		target = self.pending.purchase or { deal = self.pending.deal }
 		C_AuctionHouse.CancelCommoditiesPurchase()
 		self:Finish()
 	elseif st == S.READY or st == S.VERIFYING then
-		local plan = self:GetNext()
-		d = plan and plan.deal
+		target = self:GetNext()
 	else
 		return
 	end
 	VF.state = S.READY
-	if d then
-		self:SkipDeal(d)
+	if target and target.recipe then
+		VF.Craft:SkipRecipe(target.recipe)
+	elseif target and target.deal then
+		self:SkipDeal(target.deal)
 	else
 		self:UpdateReadyState()
 	end
@@ -724,7 +795,10 @@ function Buyer:GetButtonState()
 		return L.BUY_WAIT, false
 	elseif st == S.READY or st == S.DONE then
 		local plan, reason = self:GetNext()
-		if plan and not self:IsFresh(plan.deal) then
+		if plan and plan.recipe then
+			return L.BUY_REAGENT:format(plan.deal.name, plan.quantity, Money.FormatShort(plan.cost),
+				plan.recipeName or "?"), VF.ahOpen
+		elseif plan and not self:IsFresh(plan.deal) then
 			return L.BUY_REFRESH:format(plan.deal.name), VF.ahOpen
 		elseif plan then
 			return L.BUY_DEAL:format(plan.deal.name, plan.quantity, Money.FormatShort(plan.cost),
@@ -732,6 +806,10 @@ function Buyer:GetButtonState()
 		end
 		if reason == "budget" then
 			return L.BUY_BUDGET, false
+		elseif reason == "wait" then
+			return L.BUY_REFRESHING, false
+		elseif self.mode == "craft" then
+			return reason == "craft_done" and L.BUY_CRAFT_DONE or L.BUY_NO_CRAFT, false
 		end
 		return L.BUY_NO_DEALS, false
 	end

@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { zipSync } = require('fflate');
-const { readToc } = require('./toc');
+const { readToc, ADDON_DIR } = require('./toc');
 
 const ROOT = path.resolve(__dirname, '..');
 const fail = (msg) => {
@@ -12,7 +12,7 @@ const fail = (msg) => {
   process.exit(1);
 };
 
-const toc = readToc(ROOT);
+const toc = readToc(ADDON_DIR);
 if (!toc.version) fail(`В ${toc.tocFile} нет строки ## Version`);
 const tag = 'v' + toc.version;
 const wantedTag = process.argv[2];
@@ -20,12 +20,13 @@ if (wantedTag && wantedTag !== tag) {
   fail(`Тег ${wantedTag} не совпадает с версией в ${toc.tocFile} (${toc.version})`);
 }
 
-const files = [toc.tocFile, 'Bindings.xml', 'LICENSE', ...toc.files];
+// Файлы аддона плюс LICENSE из корня репозитория.
+const files = [toc.tocFile, 'Bindings.xml', ...toc.files].map((f) => [f, path.join(ADDON_DIR, f)]);
+files.push(['LICENSE', path.join(ROOT, 'LICENSE')]);
 const entries = {};
-for (const f of files) {
-  const full = path.join(ROOT, f);
-  if (!fs.existsSync(full)) fail(`Нет файла ${f}`);
-  entries[`${toc.name}/${f}`] = fs.readFileSync(full);
+for (const [name, full] of files) {
+  if (!fs.existsSync(full)) fail(`Нет файла ${name}`);
+  entries[`${toc.name}/${name}`] = fs.readFileSync(full);
 }
 
 // Раздел «## [x.y.z] ...» до следующего «## [».

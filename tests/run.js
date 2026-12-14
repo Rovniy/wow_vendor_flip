@@ -3,11 +3,11 @@
 const fs = require('fs');
 const path = require('path');
 const { LuaFactory } = require('wasmoon');
-const { readToc } = require('../scripts/toc');
+const { readToc, ADDON_DIR } = require('../scripts/toc');
 
 const args = process.argv.slice(2);
 const verbose = args.includes('--verbose');
-const ROOT = path.resolve(args.find((a) => !a.startsWith('--')) || path.join(__dirname, '..'));
+const ROOT = path.resolve(args.find((a) => !a.startsWith('--')) || ADDON_DIR);
 
 (async () => {
   const toc = readToc(ROOT);

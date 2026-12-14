@@ -3,13 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 const luaparse = require('luaparse');
-const { readToc } = require('../scripts/toc');
+const { readToc, ADDON_DIR } = require('../scripts/toc');
 
-const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..'));
+const ROOT = path.resolve(process.argv[2] || ADDON_DIR);
 
 // Глобальные переменные, которые аддон создаёт сам.
 const OWN = new Set([
-  'VendorFlip', 'VendorFlipDB', 'VendorFlip_BuyNext',
+  'VendorFlip', 'VendorFlipDB', 'VendorFlipCharDB', 'VendorFlip_BuyNext',
   'SLASH_VENDORFLIP1', 'SLASH_VENDORFLIP2',
   'BINDING_HEADER_VENDORFLIP', 'BINDING_NAME_VENDORFLIP_BUYNEXT',
 ]);
@@ -24,6 +24,7 @@ const LUA = new Set([
 // API и фреймы WoW, которые аддон читает. Новую функцию API добавляйте сюда.
 const WOW = new Set([
   'AuctionHouseFrame', 'AuctionHouseUtil', 'C_AuctionHouse', 'C_Container', 'C_CurrencyInfo', 'C_Item',
+  'C_MerchantFrame', 'C_TradeSkillUI', 'GetMerchantItemID', 'GetMerchantItemInfo', 'GetMerchantNumItems',
   'C_Timer', 'CreateDataProvider', 'CreateFrame', 'CreateScrollBoxListLinearView', 'DEFAULT_CHAT_FRAME',
   'Enum', 'EventUtil', 'FormatLargeNumber', 'GameTooltip', 'GetItemInfo', 'GetMoney', 'GetMoneyString',
   'GetTime', 'HandleModifiedItemClick', 'ITEM_QUALITY_COLORS', 'IsModifiedClick', 'IsShiftKeyDown',

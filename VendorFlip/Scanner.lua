@@ -88,6 +88,7 @@ function Scanner:Start()
 	VF:StopAll()
 	VF:NewSession()
 	VF.Buyer:ClearDeals()
+	VF.Craft:OnScanStart()
 	wipe(self.candidates)
 	wipe(self.seen)
 	wipe(self.pending)
@@ -209,6 +210,7 @@ function Scanner:ProcessResult(r)
 	self.numSeen = self.numSeen + 1
 
 	local itemID = key.itemID
+	VF.Craft:OnBrowseResult(key, ks, r)
 	if VF:IsBlacklisted(itemID) then
 		return
 	end
@@ -328,6 +330,13 @@ function Scanner:FinishScan()
 		return a.potential > b.potential
 	end)
 	VF:Print(L.MSG_SCAN_DONE, self.numSeen, #list)
+	local reagents = VF.Craft:OnBrowseDone()
+	if #reagents > 0 then
+		VF:Print(L.MSG_CRAFT_CHECK, #reagents)
+		for _, cand in ipairs(reagents) do
+			list[#list + 1] = cand
+		end
+	end
 	VF.Refiner:StartRefining(list)
 end
 

@@ -13,6 +13,7 @@ local FIELDS = {
 	{ key = "minProfit",    label = L.OPT_MIN_PROFIT,   kind = "money" },
 	{ key = "minProfitPct", label = L.OPT_MIN_PCT,      kind = "number", min = 0, max = 10000 },
 	{ key = "maxPerItem",   label = L.OPT_MAX_PER_ITEM, kind = "number", min = 1, max = 1000000 },
+	{ key = "maxCrafts",    label = L.OPT_MAX_CRAFTS,   kind = "number", min = 1, max = 1000 },
 }
 
 -- Пустое поле считается нулём.
@@ -66,7 +67,7 @@ function Options:Create()
 	end
 	local f = CreateFrame("Frame", "VendorFlipOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
 	self.frame = f
-	f:SetSize(440, 420)
+	f:SetSize(440, 452)
 	f:SetPoint("CENTER")
 	f:SetFrameStrata("DIALOG")
 	f:SetToplevel(true)

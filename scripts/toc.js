@@ -20,4 +20,7 @@ function readToc(root) {
   return { name: tocFile.slice(0, -4), tocFile, meta, version: meta.Version, files };
 }
 
-module.exports = { readToc };
+// Папка аддона в репозитории: её содержимое и копируется в Interface/AddOns/VendorFlip.
+const ADDON_DIR = path.resolve(__dirname, '..', 'VendorFlip');
+
+module.exports = { readToc, ADDON_DIR };

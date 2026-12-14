@@ -7,16 +7,17 @@ local S = VF.STATE
 local UI = { userHidden = false }
 VF.UI = UI
 
-local PANEL_W, PANEL_H = 470, 540
+local PANEL_W, PANEL_H = 470, 570
 local ROW_H = 22
-local LIST_TOP = -178
+local LIST_TOP = -206
 
+-- craftTitle — заголовок колонки на вкладке «Крафт».
 local COLUMNS = {
-	{ key = "name",   title = L.COL_ITEM,   x = 24,  w = 160, justify = "LEFT" },
-	{ key = "qty",    title = L.COL_QTY,    x = 186, w = 38,  justify = "RIGHT" },
-	{ key = "cost",   title = L.COL_COST,   x = 228, w = 64,  justify = "RIGHT" },
-	{ key = "vendor", title = L.COL_VENDOR, x = 296, w = 64,  justify = "RIGHT" },
-	{ key = "profit", title = L.COL_PROFIT, x = 364, w = 62,  justify = "RIGHT" },
+	{ key = "name",   title = L.COL_ITEM,   craftTitle = L.COL_ITEM,       x = 24,  w = 160, justify = "LEFT" },
+	{ key = "qty",    title = L.COL_QTY,    craftTitle = L.COL_CRAFTS,     x = 186, w = 38,  justify = "RIGHT" },
+	{ key = "cost",   title = L.COL_COST,   craftTitle = L.COL_CRAFT_COST, x = 228, w = 64,  justify = "RIGHT" },
+	{ key = "vendor", title = L.COL_VENDOR, craftTitle = L.COL_VENDOR,     x = 296, w = 64,  justify = "RIGHT" },
+	{ key = "profit", title = L.COL_PROFIT, craftTitle = L.COL_PROFIT,     x = 364, w = 62,  justify = "RIGHT" },
 }
 
 local function CreateButton(parent, text, width, height, name)
@@ -28,6 +29,19 @@ end
 
 local function HideTooltip()
 	GameTooltip:Hide()
+end
+
+local function SetQualityColor(fs, quality)
+	local color = ITEM_QUALITY_COLORS and quality and ITEM_QUALITY_COLORS[quality]
+	if color then
+		fs:SetTextColor(color.r, color.g, color.b)
+	else
+		fs:SetTextColor(1, 1, 1)
+	end
+end
+
+local function IsCraft()
+	return VF.Buyer.mode == "craft"
 end
 
 function UI:Create()
@@ -140,13 +154,28 @@ function UI:Create()
 		VF.Buyer:Skip()
 	end)
 
+	-- Вкладки: перепродажа и крафт
+	local tabW = (PANEL_W - 24 - 6) / 2
+	f.tabVendor = CreateButton(f, L.TAB_VENDOR, tabW)
+	f.tabVendor:SetPoint("TOPLEFT", buy, "BOTTOMLEFT", 0, -8)
+	f.tabVendor:SetScript("OnClick", function()
+		UI:SetMode("vendor")
+	end)
+	f.tabCraft = CreateButton(f, L.TAB_CRAFT, tabW)
+	f.tabCraft:SetPoint("LEFT", f.tabVendor, "RIGHT", 6, 0)
+	f.tabCraft:SetScript("OnClick", function()
+		UI:SetMode("craft")
+	end)
+
 	-- Заголовки колонок
+	f.headers = {}
 	for _, c in ipairs(COLUMNS) do
 		local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		h:SetPoint("TOPLEFT", 12 + c.x, LIST_TOP + 16)
 		h:SetWidth(c.w)
 		h:SetJustifyH(c.justify)
 		h:SetText(c.title)
+		f.headers[c.key] = h
 	end
 
 	-- Список сделок
@@ -158,8 +187,8 @@ function UI:Create()
 	bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
 	local view = CreateScrollBoxListLinearView()
 	view:SetElementExtent(ROW_H)
-	view:SetElementInitializer("Button", function(row, deal)
-		UI:InitRow(row, deal)
+	view:SetElementInitializer("Button", function(row, elem)
+		UI:InitRow(row, elem)
 	end)
 	ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
 	f.list = list
@@ -180,7 +209,8 @@ end
 ---------------------------------------------------------------------------
 -- Строки списка
 
-function UI:InitRow(row, deal)
+-- Строка — сделка (перепродажа) или план рецепта (крафт).
+function UI:InitRow(row, elem)
 	if not row.vfCols then
 		row:SetHeight(ROW_H)
 		row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -216,16 +246,23 @@ function UI:InitRow(row, deal)
 		end)
 	end
 
-	row.deal = deal
-	row.icon:SetTexture(deal.icon or 134400) -- знак вопроса, если иконки нет
 	local cols = row.vfCols
-	cols.name:SetText(deal.name)
-	local color = ITEM_QUALITY_COLORS and deal.quality and ITEM_QUALITY_COLORS[deal.quality]
-	if color then
-		cols.name:SetTextColor(color.r, color.g, color.b)
-	else
-		cols.name:SetTextColor(1, 1, 1)
+	row.icon:SetTexture(elem.icon or 134400) -- знак вопроса, если иконки нет
+	cols.name:SetText(elem.name or "?")
+	SetQualityColor(cols.name, elem.quality)
+	if elem.recipe then
+		row.deal, row.plan = nil, elem
+		cols.qty:SetText(elem.crafts)
+		cols.cost:SetText(Money.FormatShort(elem.cost))
+		cols.vendor:SetText(Money.FormatShort(elem.revenue))
+		cols.profit:SetText(Money.FormatShort(elem.profit))
+		row.selected:SetShown(VF.Craft:IsSelected(elem))
+		row:SetAlpha(elem.affordable and 1 or 0.45)
+		return
 	end
+
+	local deal = elem
+	row.deal, row.plan = deal, nil
 	cols.qty:SetText(deal.quantity)
 	cols.cost:SetText(Money.FormatShort(deal.cost))
 	cols.vendor:SetText(Money.FormatShort(deal.sellPrice * deal.quantity))
@@ -236,6 +273,10 @@ function UI:InitRow(row, deal)
 end
 
 function UI:ShowRowTooltip(row)
+	if row.plan then
+		self:ShowCraftTooltip(row)
+		return
+	end
 	local d = row.deal
 	if not d then
 		return
@@ -259,7 +300,77 @@ function UI:ShowRowTooltip(row)
 	GameTooltip:Show()
 end
 
+function UI:ShowCraftTooltip(row)
+	local plan = row.plan
+	local r = plan.recipe
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	if plan.link then
+		GameTooltip:SetHyperlink(plan.link)
+	else
+		GameTooltip:SetItemByID(r.output)
+	end
+	GameTooltip:AddLine(" ")
+	local prof = VF.charDB.professions[r.profession]
+	GameTooltip:AddLine(L.TT_RECIPE:format(r.name or "?", prof and prof.name or "?"), 0.6, 0.8, 1, true)
+	GameTooltip:AddLine(L.TT_CRAFTS:format(plan.crafts, plan.crafts * r.outQty), 1, 1, 1, true)
+	for _, slot in ipairs(r.slots) do
+		for _, id in ipairs(slot.items) do
+			local a = plan.alloc[id]
+			if a then
+				local it = VF.Craft:GetItem(id)
+				local parts = {}
+				if a.owned > 0 then
+					parts[#parts + 1] = L.TT_SRC_BAGS:format(a.owned)
+				end
+				if a.ah > 0 then
+					parts[#parts + 1] = L.TT_SRC_AH:format(a.ah, Money.FormatShort(a.ahCost))
+				end
+				if a.vendor > 0 then
+					parts[#parts + 1] = L.TT_SRC_VENDOR:format(a.vendor, Money.FormatShort(math.ceil(a.vendorCost)))
+				end
+				GameTooltip:AddDoubleLine(("%s x%d"):format(it and it.name or ("item:" .. id), a.owned + a.ah + a.vendor),
+					table.concat(parts, ", "), 1, 1, 1, 0.8, 0.8, 0.8)
+			end
+		end
+	end
+	GameTooltip:AddLine(" ")
+	if plan.ahSpend > 0 then
+		GameTooltip:AddDoubleLine(L.TT_SPEND_AH, Money.Format(plan.ahSpend), 1, 0.82, 0, 1, 1, 1)
+	end
+	if plan.vendorSpend > 0 then
+		GameTooltip:AddDoubleLine(L.TT_SPEND_VENDOR, Money.Format(math.ceil(plan.vendorSpend)), 1, 0.82, 0, 1, 1, 1)
+	end
+	GameTooltip:AddDoubleLine(L.TT_CRAFT_COST, Money.Format(math.ceil(plan.cost)), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L.TT_VENDOR, Money.Format(plan.revenue), 1, 0.82, 0, 1, 1, 1)
+	local pct = plan.cost > 0 and math.floor(plan.profit * 100 / plan.cost) or 0
+	GameTooltip:AddDoubleLine(L.TT_PROFIT, ("%s (%d%%)"):format(Money.Format(math.floor(plan.profit)), pct),
+		1, 0.82, 0, 0.3, 1, 0.3)
+	if plan.ownedUsed > 0 then
+		GameTooltip:AddLine(L.TT_CRAFT_COST_HINT, 0.6, 0.6, 0.6, true)
+	end
+	GameTooltip:AddLine(L.TT_CRAFTABLE_NOW:format(plan.craftableNow), 1, 1, 1)
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(L.TT_CRAFT_HINT, 0.6, 0.6, 0.6, true)
+	GameTooltip:Show()
+end
+
 function UI:OnRowClick(row, button)
+	local plan = row.plan
+	if plan then
+		if button == "RightButton" then
+			if IsShiftKeyDown() then
+				VF.Craft:Blacklist(plan)
+			else
+				VF.Craft:SkipRecipe(plan.recipe)
+			end
+		elseif plan.link and HandleModifiedItemClick and IsModifiedClick
+			and (IsModifiedClick("CHATLINK") or IsModifiedClick("DRESSUP")) then
+			HandleModifiedItemClick(plan.link)
+		else
+			VF.Craft:Select(plan)
+		end
+		return
+	end
 	local d = row.deal
 	if not d then
 		return
@@ -293,6 +404,17 @@ function UI:GetStatusText()
 		return L.STATUS_SCANNING:format(sc.numSeen, sc.numCandidates)
 	elseif st == S.REFINING then
 		return L.STATUS_REFINING:format(VF.Refiner.done, VF.Refiner.total, #VF.Buyer.deals)
+	end
+	if IsCraft() then
+		local plans = VF.Craft.plans
+		if #plans == 0 then
+			return L.STATUS_NO_CRAFT
+		end
+		local total = 0
+		for _, p in ipairs(plans) do
+			total = total + p.profit
+		end
+		return L.STATUS_CRAFT_FOUND:format(#plans, Money.Format(math.floor(total)))
 	end
 	local deals = VF.Buyer.deals
 	if #deals == 0 then
@@ -338,6 +460,30 @@ function UI:Refresh()
 	f.buyBtn.fullText = text
 	f.buyBtn:SetText(text)
 	f.buyBtn:SetEnabled(enabled)
+	self:UpdateTabs()
+end
+
+function UI:UpdateTabs()
+	local f = self.frame
+	local craft = IsCraft()
+	for _, c in ipairs(COLUMNS) do
+		f.headers[c.key]:SetText(craft and c.craftTitle or c.title)
+	end
+	f.tabVendor:SetText(L.TAB_COUNT:format(L.TAB_VENDOR, #VF.Buyer.deals))
+	f.tabCraft:SetText(L.TAB_COUNT:format(L.TAB_CRAFT, #VF.Craft.plans))
+	-- Активная вкладка подсвечена.
+	if craft then
+		f.tabCraft:LockHighlight()
+		f.tabVendor:UnlockHighlight()
+	else
+		f.tabVendor:LockHighlight()
+		f.tabCraft:UnlockHighlight()
+	end
+end
+
+function UI:SetMode(mode)
+	VF.Buyer:SetMode(mode)
+	self:RefreshList()
 end
 
 function UI:RefreshList()
@@ -345,10 +491,12 @@ function UI:RefreshList()
 	if not f then
 		return
 	end
-	local deals = VF.Buyer.deals
+	local craft = IsCraft()
+	local elems = craft and VF.Craft.plans or VF.Buyer.deals
 	local retain = ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition
-	f.list:SetDataProvider(CreateDataProvider(deals), retain)
-	f.empty:SetShown(#deals == 0)
+	f.list:SetDataProvider(CreateDataProvider(elems), retain)
+	f.empty:SetText(craft and VF.Craft:GetEmptyText() or L.LIST_EMPTY)
+	f.empty:SetShown(#elems == 0)
 	self:Refresh()
 end
 

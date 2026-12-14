@@ -189,6 +189,8 @@ Enum = {
     PoorQuality = 5, CommonQuality = 6, UncommonQuality = 7, RareQuality = 8, EpicQuality = 9, LegendaryQuality = 10,
     ArtifactQuality = 11, LegendaryCraftedItemOnly = 12 },
   AuctionHouseError = { NotEnoughMoney = 0, HigherBid = 1, BidIncrement = 2, BidOwn = 3, ItemNotFound = 4, IsBusy = 7 },
+  TradeskillRecipeType = { Item = 1, Salvage = 2, Enchant = 3, Gathering = 4 },
+  CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 },
 }
 
 -- money / items
@@ -229,6 +231,43 @@ C_Container = {
     local s = M.bags[bag][slot]
     M.money = M.money + M.items[s.itemID].sellPrice * s.count
     M.bags[bag][slot] = nil
+  end,
+}
+
+C_Item.GetItemCount = function(id)
+  local n = 0
+  for _, bag in pairs(M.bags) do for _, s in pairs(bag) do if s.itemID == id then n = n + s.count end end end
+  return n
+end
+
+-- professions: M.prof.recipes[recipeID] = { info = TradeSkillRecipeInfo, schematic = CraftingRecipeSchematic }
+M.prof = { open = false, id = 164, name = "Кузнечное дело", recipes = {} }
+C_TradeSkillUI = {
+  IsTradeSkillReady = function() return M.prof.open end,
+  IsTradeSkillLinked = function() return false end,
+  IsTradeSkillGuild = function() return false end,
+  IsNPCCrafting = function() return false end,
+  GetBaseProfessionInfo = function() return { professionID = M.prof.id, professionName = M.prof.name } end,
+  GetAllRecipeIDs = function()
+    local ids = {}
+    for id in pairs(M.prof.recipes) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids
+  end,
+  GetRecipeInfo = function(id) local r = M.prof.recipes[id]; return r and r.info end,
+  GetRecipeSchematic = function(id, isRecraft) local r = M.prof.recipes[id]; return r and r.schematic end,
+}
+
+-- merchant: M.merchant[i] = { itemID, price, stack, available }
+M.merchant = {}
+function GetMerchantNumItems() return #M.merchant end
+function GetMerchantItemID(i) return M.merchant[i] and M.merchant[i].itemID end
+C_MerchantFrame = {
+  GetItemInfo = function(i)
+    local m = M.merchant[i]
+    if not m then return nil end
+    return { name = "x", price = m.price, stackCount = m.stack or 1, numAvailable = m.available or -1,
+      isPurchasable = true, isUsable = true, hasExtendedCost = false }
   end,
 }
 

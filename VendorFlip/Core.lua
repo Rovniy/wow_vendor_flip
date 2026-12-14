@@ -28,6 +28,7 @@ VF.DEFAULTS = {
 	minProfit = 1000,  -- 10с
 	minProfitPct = 5,
 	maxPerItem = 200,
+	maxCrafts = 20,    -- сколько раз создавать один предмет за скан
 	sortBy = "profit", -- "profit" | "percent"
 	blacklist = {},    -- [itemID] = true
 }
@@ -196,6 +197,7 @@ function VF:StopAll(ahClosed)
 			self.Buyer:PrintSummary()
 		end
 		self.Buyer:ClearDeals()
+		self.Craft:Clear()
 		self:SetState(S.IDLE)
 		return
 	end
@@ -206,7 +208,7 @@ function VF:StopAll(ahClosed)
 	if self.state == S.IDLE then
 		return
 	end
-	if wasWorking and #self.Buyer.deals == 0 then
+	if wasWorking and #self.Buyer.deals == 0 and #self.Craft.plans == 0 then
 		self:SetState(S.IDLE)
 		return
 	end
@@ -222,6 +224,9 @@ function VF:Reset(all)
 	self:StopAll()
 	self:NewSession()
 	wipe(self.db.stats.toSell)
+	wipe(self.charDB.incoming)
+	wipe(self.charDB.incomingBase)
+	wipe(self.charDB.craftTargets)
 	self.db.framePos = nil
 	if all then
 		self.db.settings = CopyDefaults(self.DEFAULTS, {})
@@ -258,8 +263,23 @@ VF:On("ADDON_LOADED", function(_, name)
 		type(db.stats.lastSession) == "table" and db.stats.lastSession or {})
 	-- Всё купленное и ещё не проданное (накопительно между сессиями), для кнопки у торговца.
 	db.stats.toSell = type(db.stats.toSell) == "table" and db.stats.toSell or {}
+	db.vendorPrices = type(db.vendorPrices) == "table" and db.vendorPrices or {} -- [itemID] = цена за штуку у торговца
 	VF.db = db
 	VF.session = db.stats.lastSession
+	VF.Buyer.mode = db.mode == "craft" and "craft" or "vendor"
+
+	-- Рецепты и купленные ингредиенты свои у каждого персонажа.
+	if type(VendorFlipCharDB) ~= "table" then
+		VendorFlipCharDB = {}
+	end
+	local cdb = VendorFlipCharDB
+	for _, k in ipairs({ "recipes", "professions", "incoming", "incomingBase", "craftTargets" }) do
+		if type(cdb[k]) ~= "table" then
+			cdb[k] = {}
+		end
+	end
+	VF.charDB = cdb
+	VF.Craft:BuildIndex()
 	VF:Print(L.LOADED)
 end)
 
@@ -302,6 +322,8 @@ SlashCmdList.VENDORFLIP = function(msg)
 		VF.Options:Toggle()
 	elseif cmd == "reset" then
 		VF:Reset(arg == "all")
+	elseif cmd == "craft" then
+		VF.Craft:PrintRecipes()
 	else
 		VF:Print(L.HELP)
 	end
