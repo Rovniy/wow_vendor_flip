@@ -1,193 +1,188 @@
 # XPLOIT / Vendor
 
-Аддон для World of Warcraft. Ищет на аукционе лоты, которые стоят меньше, чем за них заплатит торговец, и помогает их выкупить в пределах бюджета. Потом купленное продаётся любому NPC с прибылью.
+A World of Warcraft addon that finds auction house listings priced below what a vendor pays for them and helps you buy them within a budget. You then sell what you bought to any NPC vendor at a profit.
 
-Второй режим — крафт. Аддон знает рецепты ваших профессий и проверяет, где ингредиенты с аукциона дешевле, чем можно выручить за созданный из них предмет: у торговца или на аукционе. Показывает, что купить, сколько раз создать, куда продать и сколько на этом заработать.
+The second mode is crafting. The addon knows your professions' recipes and checks which of them can be made from auction house reagents for less than the result sells for, either to a vendor or on the auction house. It shows what to buy, how many times to craft, where to sell and how much you make.
 
-Сам аддон ничего не покупает. Blizzard разрешает покупку на аукционе только из клика мышью или нажатия клавиши, поэтому каждая покупка — это ваш клик. Аддон находит сделки, следит за бюджетом и ставит на кнопку следующий лот.
+The addon never buys anything on its own. Blizzard only allows auction house purchases from a mouse click or a key press, so every purchase is your click. The addon finds the deals, keeps track of the budget and puts the next lot on the buy button.
 
-Интерфейс на русском и английском: язык берётся из клиента игры.
+The UI is in English and Russian and follows the game client's language.
 
-## Возможности
+## Features
 
-- Полный скан аукциона, затем проверка каждого найденного предмета отдельным поиском.
-- Список сделок: выкуп, цена у торговца, прибыль. Сортировка по прибыли или по проценту.
-- Покупка по кнопке или по клавише. Товары (ткань, травы, руда и всё, что продаётся без отдельных лотов) покупаются в два клика: первый запрашивает цену, второй подтверждает. Если цена за это время выросла, покупка отменяется.
-- Перед покупкой обычного предмета лот перепроверяется, если данным больше 30 секунд.
-- Бюджет на сессию, неприкосновенный запас, минимальная прибыль в деньгах и в процентах, лимит штук одного предмета, чёрный список.
-- Ставки аддон не делает, только выкуп.
-- Крафт на продажу торговцу и на аукционе: вкладка «Крафт» со списком выгодных рецептов, сколько раз их создать, что докупить на аукционе и у торговца, сколько уйдёт денег и какая будет прибыль. Ингредиенты покупаются той же кнопкой, по одному клику на ингредиент.
-- У торговца появляется кнопка «Продать купленное». Она продаёт только то, что куплено через аддон, и предметы, созданные по плану крафта.
+- A full auction house scan, then a separate search for each item it found.
+- A deal list: cost, vendor price, profit. Sort by profit or by percentage.
+- Buying with a button or a key. Commodities (cloth, herbs, ore and anything else sold without separate lots) take two clicks: the first requests a price, the second confirms it. If the price went up in between, the purchase is cancelled.
+- Before buying a regular item, the addon rechecks the lot if its data is more than 30 seconds old.
+- A session budget, a reserve the addon never spends, minimum profit in money and as a percentage, a limit on units of one item, a blacklist.
+- No bids, buyouts only.
+- Crafting for vendor and auction house sale: a "Crafting" tab with profitable recipes, how many times to craft each, what to buy on the auction house and from vendors, how much it costs and what profit to expect. Reagents are bought with the same button, one click per reagent.
+- A "Sell purchases" button at merchants. It sells only what was bought through the addon and items crafted from the crafting plan.
 
-## Совместимость
+## Compatibility
 
-Аддон сделан для WoW Forever: это ретейл-клиент (Midnight), `## Interface: 16001`. Используется ретейл-API аукциона `C_AuctionHouse`.
+Built for WoW Forever: a retail client (Midnight), `## Interface: 16001`. It uses the retail auction house API, `C_AuctionHouse`.
 
-На обычном ретейле и на Classic аддон не проверялся. Если игра помечает его как устаревший, узнайте номер интерфейса командой `/dump select(4, GetBuildInfo())` и поправьте строку `## Interface` в `VendorFlip/VendorFlip.toc`.
+Not tested on regular retail or Classic. If the game marks the addon as out of date, get the interface number with `/dump select(4, GetBuildInfo())` and update the `## Interface` line in `VendorFlip/VendorFlip.toc`.
 
-## Установка
+## Installation
 
-**Из релиза.** Скачайте `VendorFlip-vX.Y.Z.zip` со страницы [Releases](../../releases/latest) и распакуйте в папку `Interface/AddOns` клиента. Должно получиться `Interface/AddOns/VendorFlip/VendorFlip.toc`.
+**From a release.** Download `VendorFlip-vX.Y.Z.zip` from [Releases](../../releases/latest) and extract it into the client's `Interface/AddOns` folder. You should end up with `Interface/AddOns/VendorFlip/VendorFlip.toc`.
 
-**Из исходников.** Сам аддон лежит в папке `VendorFlip/` репозитория. Склонируйте репозиторий куда удобно и скопируйте эту папку в `Interface/AddOns`:
+**From source.** The addon itself is the `VendorFlip/` folder of the repository. Clone the repository anywhere and copy that folder into `Interface/AddOns`:
 
 ```bash
 git clone https://github.com/Rovniy/wow_vendor_flip.git
 ```
 
-Если вы правите код, удобнее не копировать, а сделать ссылку на папку. Тогда изменения видны в игре после `/reload`. В Windows (команда для cmd):
+If you work on the code, link the folder instead of copying it, so changes show up in game after `/reload`. On Windows (in cmd):
 
 ```bat
-mklink /J "<папка игры>\Interface\AddOns\VendorFlip" "<папка репозитория>\VendorFlip"
+mklink /J "<game folder>\Interface\AddOns\VendorFlip" "<repository folder>\VendorFlip"
 ```
 
-В macOS и Linux то же самое делает `ln -s`.
+On macOS and Linux, `ln -s` does the same.
 
-Папка в `AddOns` должна называться так же, как файл `.toc`, то есть `VendorFlip`. Иначе игра аддон не увидит.
+The folder in `AddOns` must have the same name as the `.toc` file, `VendorFlip`, or the game won't see the addon.
 
-## Как пользоваться
+## Usage
 
-1. Откройте аукцион. Справа от его окна появится панель аддона. Если закрыть её крестиком, сама она больше не появится: вернуть её можно кнопкой «XPLOIT / Vendor» в заголовке окна аукциона, рядом с крестиком, или командой `/vf`.
-2. Нажмите «Сканировать». Сначала аддон пролистает весь аукцион, потом проверит каждый подходящий предмет. Сервер ограничивает частоту поиска, поэтому на большом аукционе вторая часть занимает несколько минут. Ход скана виден в строке статуса.
-3. Нажимайте кнопку покупки. На ней написано, какой лот будет куплен, за сколько и с какой прибылью. Один клик — одна покупка. Когда бюджет кончится или выгодных лотов не останется, кнопка об этом скажет.
-4. Купленное приходит на почту. Заберите его, откройте любого торговца и нажмите «Продать купленное» под его окном. За один клик продаётся до 10 пачек.
+1. Open the auction house. The addon panel appears to the right of its window. If you close the panel with its X, it won't come back by itself: bring it back with the "XPLOIT / Vendor" button in the auction house title bar, next to the close button, or with `/vf`.
+2. Click "Scan". The addon first pages through the whole auction house, then checks each matching item. The server rate-limits searches, so on a large auction house the second part takes a few minutes. The status line shows the progress.
+3. Click the buy button. It shows which lot it will buy, for how much and at what profit. One click, one purchase. When the budget runs out or no profitable lots are left, the button says so.
+4. Purchases arrive by mail. Collect them, open any merchant and click "Sell purchases" below the merchant window. One click sells up to 10 stacks.
 
-В списке сделок:
+In the deal list:
 
-| Клик | Что делает |
+| Click | Action |
 |---|---|
-| ЛКМ | купить этот лот следующим |
-| ПКМ | пропустить лот |
-| Shift+ПКМ | добавить предмет в чёрный список |
-| Shift+ЛКМ, Ctrl+ЛКМ | ссылка в чат, примерка |
+| Left-click | buy this lot next |
+| Right-click | skip the lot |
+| Shift+Right-click | add the item to the blacklist |
+| Shift+Left-click, Ctrl+Left-click | link to chat, dress up |
 
-### Крафт
+### Crafting
 
-1. Откройте по разу окно каждой своей профессии. Аддон запомнит изученные рецепты, в чат придёт сообщение «профессия «…»: запомнил рецептов — N». Изучили новый рецепт — откройте профессию снова. Рецепты хранятся отдельно для каждого персонажа.
-2. Ингредиенты, которые продают торговцы (нитки, флюс, флаконы), аддон узнаёт, когда вы открываете такого торговца: цены запоминаются сами.
-3. На аукционе нажмите «Сканировать». После обзора аукциона аддон отдельно проверит цены ингредиентов для рецептов, которые могут окупиться.
-4. Откройте вкладку «Крафт». В каждой строке — предмет, сколько раз его выгодно создать, во что обойдутся ингредиенты, выручка и прибыль. В подсказке видно, сколько штук продать на аукционе и почём, а сколько — торговцу. В подсказке к строке расписано по каждому ингредиенту, сколько взять из сумок, сколько купить на аукционе и сколько у торговца, и сколько раз предмет можно создать прямо сейчас из того, что есть.
-5. Кнопка покупки на этой вкладке покупает ингредиенты для выбранного или самого выгодного рецепта, по одному ингредиенту за клик. Сначала покупается самый дефицитный.
-6. Заберите почту, докупите у торговца то, чего нет на аукционе, и создайте предметы. То, что выгоднее продать на аукционе, выставьте сами; остальное продайте торговцу кнопкой «Продать купленное».
+1. Open each of your profession windows once. The addon saves the learned recipes and prints `profession "…": recipes saved: N.` in chat. After learning a new recipe, open the profession again. Recipes are stored per character.
+2. Reagents sold by vendors (thread, flux, vials) are picked up when you open such a vendor: their prices are saved automatically.
+3. At the auction house, click "Scan". After the browse pass, the addon separately checks reagent prices for recipes that might pay off.
+4. Open the "Crafting" tab. Each row shows the item, how many times it pays to craft it, the reagent cost, revenue and profit. The row tooltip breaks this down per reagent: how many to take from your bags, how many to buy on the auction house and how many from a vendor, and how many times you can craft the item right now from what you have. It also shows how many to sell on the auction house and at what price, and how many to a vendor.
+5. The buy button on this tab buys reagents for the selected recipe or the most profitable one, one reagent per click. The scarcest reagent goes first.
+6. Collect your mail, buy from a vendor what the auction house doesn't have, and craft the items. Post what sells better on the auction house yourself; sell the rest to a vendor with "Sell purchases".
 
-Как считается прибыль:
+How profit is calculated:
 
-- Каждый следующий крафт должен окупаться сам по себе: ингредиенты берутся от дешёвых к дорогим, и как только очередной крафт перестаёт проходить пороги прибыли, план на нём заканчивается.
-- Ингредиенты, которые уже лежат в сумках, идут в дело первыми, но в затратах считаются по цене аукциона: их можно было бы продать, и прибыль от крафта должна это перекрывать.
-- Выручка за предмет — большее из двух: цена торговца или самая низкая цена этого предмета на аукционе минус 5% комиссии. Залог за выставление не учитывается.
-- На аукцион закладывается не больше штук, чем там уже выставлено: так план не рассчитывает продать десять плащей туда, где их покупают по одному. Остальное идёт торговцу, если это ещё выгодно. Продастся ли выставленное и по этой цене, не гарантировано: торговец платит всегда, аукцион — нет.
-- На аукцион попадают только предметы, которые там можно продать: непривязанные и привязываемые при надевании или использовании. Продажу на аукционе можно отключить в настройках.
-- Предметы с более высоким уровнем или качеством могут стоить дороже базового, так что реальная прибыль бывает выше.
-- Учитываются только обязательные ингредиенты. Ингредиенты, которые на аукционе продаются отдельными лотами, а не как товар, аддон не покупает: такие рецепты будут, только если эти ингредиенты есть в сумках или у торговца.
+- Each additional craft has to pay for itself: reagents are taken from cheapest to most expensive, and the plan stops at the first craft that no longer meets the profit thresholds.
+- Reagents already in your bags are used first, but they count at the auction house price: you could sell them instead, and the craft's profit has to cover that.
+- An item's revenue is the larger of two: the vendor price, or the lowest auction house price for that item minus the 5% cut. The deposit isn't counted.
+- The plan never expects to sell more units on the auction house than are already listed there, so it won't count on selling ten cloaks where people buy them one at a time. The rest goes to a vendor if that still pays. There's no guarantee that listed items sell, or sell at that price: a vendor always pays, the auction house doesn't.
+- Only items that can be sold on the auction house go there: unbound, bind on equip and bind on use. You can turn off auction house sales in the settings.
+- Items with a higher item level or quality can be worth more than the base item, so the actual profit can be higher.
+- Only required reagents are counted. The addon doesn't buy reagents that the auction house sells as separate lots rather than as commodities: recipes that need them show up only if you have those reagents in your bags or a vendor sells them.
 
-**Клавиша для покупки.** Назначается в меню «Назначение клавиш», раздел «Модификации», пункт «XPLOIT / Vendor: купить следующий». Ещё можно сделать макрос `/click VendorFlipBuyButton` и вынести его на панель.
+**Buy key.** Bind it in Key Bindings, "AddOns" section, "XPLOIT / Vendor: buy next". You can also make a `/click VendorFlipBuyButton` macro and put it on an action bar.
 
-## Команды
+## Commands
 
-| Команда | Что делает |
+| Command | Action |
 |---|---|
-| `/vf` | показать или скрыть панель |
-| `/vf scan` | начать скан |
-| `/vf stop` | остановить скан |
-| `/vf config` | открыть настройки |
-| `/vf craft` | какие профессии и сколько рецептов аддон знает |
-| `/vf reset` | сбросить статистику сессии, список купленного для продажи и положение панели |
-| `/vf reset all` | то же самое и вернуть настройки по умолчанию |
-| `/vf help` | список команд |
+| `/vf` | show or hide the panel |
+| `/vf scan` | start a scan |
+| `/vf stop` | stop the scan |
+| `/vf config` | open the settings |
+| `/vf craft` | which professions and how many recipes the addon knows |
+| `/vf reset` | reset session stats, the list of purchases to sell and the panel position |
+| `/vf reset all` | the same, plus default settings |
+| `/vf help` | list the commands |
 
-Вместо `/vf` можно писать `/vendorflip`.
+`/vendorflip` works in place of `/vf`.
 
-## Настройки
+## Settings
 
-| Настройка | По умолчанию | Что значит |
+| Setting | Default | Meaning |
 |---|---|---|
-| Бюджет на сессию | 100з | сколько можно потратить за один скан |
-| Неприкосновенный запас | 10з | меньше этой суммы на персонаже аддон не оставит |
-| Мин. прибыль за лот | 10с | лоты с меньшей прибылью не показываются |
-| Мин. прибыль, % | 5 | прибыль в процентах от цены выкупа |
-| Макс. штук одного предмета | 200 | сколько штук одного предмета покупать за сессию |
-| Макс. крафтов одного рецепта | 20 | сколько раз создавать один предмет за скан |
-| Созданное продавать | аукцион и торговец | «только торговцу» — не учитывать цены аукциона на созданные предметы |
-| Сортировка | по прибыли | или по проценту прибыли |
-| Пропускать предметы | пусто | ID предметов через запятую, можно вставлять ссылки на предметы |
+| Session budget | 100g | how much can be spent in one scan |
+| Always keep | 10g | the addon never leaves the character with less money than this |
+| Min. profit per lot | 10s | lots with less profit are hidden |
+| Min. profit, % | 5 | profit as a percentage of the buyout price |
+| Max. units of one item | 200 | how many units of one item to buy per session |
+| Max. crafts of one recipe | 20 | how many times to craft one item per scan |
+| Sell crafted items | AH and vendor | "vendor only" ignores auction house prices for crafted items |
+| Sort | by profit | or by profit % |
+| Skip items | empty | item IDs, comma-separated; you can paste item links |
 
-Лот попадает в список, только если проходит оба порога прибыли: в деньгах и в процентах. Для крафта процент проверяется у каждого крафта, а порог в деньгах — у всего рецепта.
+A lot is listed only if it passes both profit thresholds, money and percentage. For crafting, the percentage applies to each craft and the money threshold to the whole recipe.
 
-Бюджет и запас общие для обеих вкладок.
+The budget and the reserve are shared by both tabs.
 
-## Как это устроено
+## How it works
 
-1. **Обзор аукциона.** Пустой поисковый запрос постранично возвращает все предметы с минимальной ценой. Цену у торговца аддон берёт из `C_Item.GetItemInfo` и оставляет предметы, у которых минимальная цена ниже. Предметы, которые нельзя продать торговцу, а также персональные и квестовые пропускаются.
-2. **Уточнение.** Для каждого кандидата отдельный поиск (не чаще раза в 0,7 с) возвращает все его лоты. Из них собираются сделки с учётом порогов прибыли и лимита штук.
-3. **Покупка.** Для предметов `PlaceBid`. Для товаров `StartCommoditiesPurchase`, затем событие `COMMODITY_PRICE_UPDATED` с итоговой ценой и `ConfirmCommoditiesPurchase` вторым кликом. Защищённые функции вызываются только из обработчика клика или клавиши.
+1. **Browse.** An empty search query returns every item with its minimum price, page by page. The addon gets the vendor price from `C_Item.GetItemInfo` and keeps items whose minimum price is lower. Items that can't be sold to a vendor, as well as personal and quest items, are skipped.
+2. **Refine.** A separate search for each candidate (no more than once every 0.7 s) returns all its lots. Deals are built from them, applying the profit thresholds and the per-item limit.
+3. **Buy.** Items use `PlaceBid`. Commodities use `StartCommoditiesPurchase`, then the `COMMODITY_PRICE_UPDATED` event with the final price, and `ConfirmCommoditiesPurchase` on the second click. Protected functions are only called from a click or key press handler.
+4. **Craft.** Recipes are read through `C_TradeSkillUI` (`GetAllRecipeIDs`, `GetRecipeInfo`, `GetRecipeSchematic`) while a profession window is open. Reagent prices come from the same browse pass and, for recipes that might pay off, from a separate search for each reagent.
 
-4. **Крафт.** Рецепты читаются через `C_TradeSkillUI` (`GetAllRecipeIDs`, `GetRecipeInfo`, `GetRecipeSchematic`), пока открыто окно профессии. Цены ингредиентов берутся из того же обзора аукциона, а для рецептов, которые могут окупиться, — из отдельного поиска по каждому ингредиенту.
+Data is kept in SavedVariables. `VendorFlipDB` holds account-wide settings, last session stats, unsold purchases and vendor prices. `VendorFlipCharDB` holds each character's recipes and the reagents that were bought and are still in the mail.
 
-Данные хранятся в SavedVariables. В `VendorFlipDB` общие для всех персонажей настройки, статистика последней сессии, список купленного, которое ещё не продано, и цены торговцев. В `VendorFlipCharDB` у каждого персонажа свои рецепты и ингредиенты, которые куплены и ещё идут почтой.
+## Development
 
-## Разработка
-
-Нужен Node.js 20 или новее.
+Requires Node.js 20 or newer.
 
 ```bash
 npm ci
-npm test          # синтаксис, глобальные переменные, переводы и сценарные тесты
-npm run package   # собрать dist/VendorFlip-vX.Y.Z.zip
+npm test          # syntax, globals, translations and scenario tests
+npm run package   # build dist/VendorFlip-vX.Y.Z.zip
 ```
 
-| Путь | Что там |
+| Path | Contents |
 |---|---|
-| `VendorFlip/` | сам аддон, эта папка копируется в `Interface/AddOns` |
-| `tests/` | проверка кода и сценарные тесты |
-| `scripts/` | сборка архива для релиза |
-| `.github/workflows/` | CI и выпуск релизов |
+| `VendorFlip/` | the addon; this folder goes into `Interface/AddOns` |
+| `tests/` | code checks and scenario tests |
+| `scripts/` | release archive build |
+| `.github/workflows/` | CI and releases |
 
-`tests/lint.js` разбирает файлы как Lua 5.1 (диалект WoW), сверяет их со списком в `.toc` и падает на незнакомых глобальных переменных. Если вы начали использовать новую функцию API WoW, добавьте её имя в список в этом файле.
+`tests/lint.js` parses the files as Lua 5.1 (the WoW dialect), checks them against the list in `.toc` and fails on unknown globals. If you start using a new WoW API function, add its name to the list in that file.
 
-`tests/scenarios.lua` запускает аддон в Lua 5.4 через [wasmoon](https://github.com/ceifa/wasmoon) с эмулятором API WoW (`tests/wow_mock.lua`). Эмулятор моделирует аукцион с постраничной выдачей, задержками сервера, ограничением частоты поиска и ошибками, а ещё следит, чтобы защищённые функции вызывались только из клика. `node tests/run.js --verbose` печатает все проверки и сообщения аддона в чат.
+`tests/scenarios.lua` runs the addon in Lua 5.4 through [wasmoon](https://github.com/ceifa/wasmoon) with a WoW API emulator (`tests/wow_mock.lua`). The emulator models an auction house with paged results, server delays, search rate limits and errors, and checks that protected functions are only called from a click. `node tests/run.js --verbose` prints every check and the addon's chat messages.
 
-`tests/scenarios_en.lua` проходит те же экраны на английском клиенте и падает, если где-то на экране, в подсказке или в чате осталась русская буква.
+`tests/scenarios_en.lua` goes through the same screens on an English client and fails if a Cyrillic letter is left anywhere on screen, in a tooltip or in chat.
 
-Эмулятор не заменяет игру: изменения в поиске и покупке проверяйте на настоящем аукционе.
+The emulator doesn't replace the game: test changes to searching and buying on a real auction house.
 
-### Переводы
+### Translations
 
-Основной язык — английский: все строки лежат в `VendorFlip/Locale_enUS.lua`, и этот файл загружается первым. Остальные языки переписывают строки, только когда клиент игры на этом языке. Если перевода какой-то строки нет, она покажется по-английски.
+English is the base language: all strings live in `VendorFlip/Locale_enUS.lua`, which loads first. Other languages override strings only when the game client runs in that language. A string with no translation shows in English.
 
-Чтобы добавить язык, скопируйте `Locale_ruRU.lua` в `Locale_xxXX.lua` с кодом языка из `GetLocale()` (например, `deDE`), поменяйте проверку языка в начале файла, переведите строки и добавьте файл в `VendorFlip.toc` после `Locale_enUS.lua`. `npm test` проверит, что переведены все строки и что в каждой те же подстановки (`%s`, `%d`) в том же порядке, что в английской.
+To add a language, copy `Locale_ruRU.lua` to `Locale_xxXX.lua` using the code from `GetLocale()` (for example, `deDE`), change the locale check at the top of the file, translate the strings and add the file to `VendorFlip.toc` after `Locale_enUS.lua`. `npm test` checks that every string is translated and has the same placeholders (`%s`, `%d`) in the same order as the English one.
 
-Файлы аддона в `VendorFlip/`:
+Addon files in `VendorFlip/`:
 
-| Файл | Что внутри |
+| File | Contents |
 |---|---|
-| `Core.lua` | общее состояние, события, слэш-команды, настройки по умолчанию |
-| `Scanner.lua` | обзор аукциона |
-| `Refiner.lua` | поиск по каждому кандидату, очередь запросов |
-| `Craft.lua` | рецепты, цены ингредиентов, план крафта |
-| `Buyer.lua` | список сделок, бюджет, покупка |
-| `UI.lua` | панель у аукциона |
-| `Options.lua` | окно настроек |
-| `Seller.lua` | продажа у торговца |
-| `Money.lua` | вывод сумм |
-| `Locale_enUS.lua` | все строки интерфейса на английском |
-| `Locale_ruRU.lua` | перевод на русский |
+| `Core.lua` | shared state, events, slash commands, default settings |
+| `Scanner.lua` | auction house browse |
+| `Refiner.lua` | per-candidate search, request queue |
+| `Craft.lua` | recipes, reagent prices, crafting plan |
+| `Buyer.lua` | deal list, budget, buying |
+| `UI.lua` | auction house panel |
+| `Options.lua` | settings window |
+| `Seller.lua` | selling at merchants |
+| `Money.lua` | money formatting |
+| `Locale_enUS.lua` | all UI strings in English |
+| `Locale_ruRU.lua` | Russian translation |
 
-### Выпуск версии
+### Releasing a version
 
-1. Поменяйте `## Version` в `VendorFlip/VendorFlip.toc` и добавьте раздел с этой версией в `CHANGELOG.md`.
-2. Создайте и отправьте тег: `git tag v1.1.0 && git push origin v1.1.0`.
-3. GitHub Actions прогонит тесты, соберёт архив и опубликует релиз с описанием из `CHANGELOG.md`. Если тег не совпадает с версией в `.toc`, релиз не соберётся.
+1. Update `## Version` in `VendorFlip/VendorFlip.toc` and add a section for that version to `CHANGELOG.md`.
+2. Create and push a tag: `git tag v1.1.0 && git push origin v1.1.0`.
+3. GitHub Actions runs the tests, builds the archive and publishes a release with notes from `CHANGELOG.md`. If the tag doesn't match the version in `.toc`, the release fails.
 
-## Сообщить об ошибке
+## Reporting bugs
 
-Откройте issue и напишите: версию клиента (`/dump GetBuildInfo()`), версию аддона, что делали и что произошло. Если была ошибка Lua, приложите её текст. Чтобы игра показывала ошибки, выполните `/console scriptErrors 1`.
+Open an issue with your client version (`/dump GetBuildInfo()`), the addon version, what you did and what happened. If there was a Lua error, include its text. To make the game show errors, run `/console scriptErrors 1`.
 
-## Лицензия
+## License
 
 [MIT](LICENSE).
 
-World of Warcraft — товарный знак Blizzard Entertainment. Проект с Blizzard не связан.
-
-## English
-
-XPLOIT / Vendor is a World of Warcraft addon that finds auction house listings priced below their vendor sell price and helps you buy them within a budget. Blizzard only allows auction purchases from a mouse click or key press, so every purchase is one click; the addon finds the deals, tracks the budget and puts the next lot on the buy button. A merchant button sells what you bought. The UI is in English and Russian and follows the game client language; translations to other languages are welcome (see «Переводы»: copy `Locale_ruRU.lua`, translate, and `npm test` checks that every string and format specifier matches the English one). A second mode reads your professions' recipes and finds crafts whose auction house reagents cost less than the result sells for to a vendor or on the auction house, showing what to buy, how many times to craft and the profit. It targets WoW Forever (retail client, Interface 16001). Run `npm ci && npm test` for the test suite.
+World of Warcraft is a trademark of Blizzard Entertainment. This project is not affiliated with Blizzard.
