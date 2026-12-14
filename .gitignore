@@ -1,0 +1,14 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Node.js
+node_modules/
+
+# Сборка
+dist/
+
+# ОС
+.DS_Store
+Thumbs.db

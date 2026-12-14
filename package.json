@@ -1,0 +1,19 @@
+{
+  "name": "xploit-vendor",
+  "private": true,
+  "description": "Тесты и сборка WoW-аддона XPLOIT / Vendor",
+  "license": "MIT",
+  "scripts": {
+    "lint": "node tests/lint.js",
+    "test": "node tests/lint.js && node tests/run.js",
+    "package": "node scripts/package.js"
+  },
+  "devDependencies": {
+    "fflate": "0.8.4",
+    "luaparse": "0.3.1",
+    "wasmoon": "1.16.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

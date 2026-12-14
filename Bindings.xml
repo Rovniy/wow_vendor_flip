@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="VENDORFLIP_BUYNEXT" header="VENDORFLIP" category="ADDONS">
+		VendorFlip_BuyNext()
+	</Binding>
+</Bindings>
